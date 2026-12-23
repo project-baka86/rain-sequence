@@ -1,0 +1,247 @@
+# maiPulse 1.4 开发者指南
+
+这份指南对应 React + TypeScript 前端和 Node.js + Express + SQLite 服务。先跑通示例，再按需接入落雪和水鱼。仓库自带曲库快照，首次启动不需要机器人、第三方密钥或曲库下载。
+
+## 1. 在本机运行
+
+在含有 `package.json` 的项目目录执行。建议使用 Node.js 24 LTS，最低 24.5。服务使用 Node 内置的 TypeScript 支持和 `node:sqlite`。
+
+```sh
+node --version
+npm ci
+npm run dev
+```
+
+打开 [本机总览](http://localhost:3000/#overview)。开发模式由 Express 挂载 Vite，前后端同源。生产构建会先执行 TypeScript 检查。切换模式前结束占用同一端口的服务。
+
+| 任务 | 命令 | 结果 |
+|---|---|---|
+| 生产构建和启动 | `npm run build && npm start` | 从 dist 提供前端，保留 /api 服务 |
+| 生成纯静态站点 | `npm run build:preview` | dist-preview 及 api 目录内的三个 JSON |
+| 本机预览静态包 | `npx vite preview --outDir dist-preview --port 4173` | 浏览器访问终端显示的地址 |
+| 单元测试 | `npm test` | 曲库、导入、评分、隔离与模拟上游 |
+| 前端回归 | `node tests/browser.mjs` | 在运行中的站点上，用隔离浏览器执行操作 |
+
+## 2. 选择部署方式
+
+| 功能 | 完整服务 | Cloudflare 静态版 |
+|---|---|---|
+| 示例、曲库、收藏、谱面预览 | 支持 | 支持 |
+| 落雪、水鱼查询和写入 | 通过服务端转发 | 不提供 |
+| 本地成绩和 AstroDX | SQLite 按账号或游客标识与来源分开存储 | 浏览器 localStorage 按域名与来源分开存储 |
+| 备份 | 偏好设置导出 JSON，另备份数据库 | 切换域名或清理站点数据前导出 JSON |
+
+**完整服务**　将项目和 Node 运行环境一起部署，持久挂载数据目录。生产环境使用 HTTPS 反向代理，转发同源页面和 /api。保留 Cookie 以及原始的 X-Forwarded-Proto。游客档案仅凭浏览器 Cookie 访问。已注册账号可重新登录后查询自己的档案。SQLite 使用 WAL，在线备份用 SQLite 的备份接口，或停服后复制整个数据目录。
+
+**静态版**　Cloudflare Pages 使用构建命令 `npm run build:preview` 与输出目录 `dist-preview`。直接上传压缩包时，解压后的根目录应有 index.html。使用 Workers Static Assets 时，将 assets.directory 指向该目录即可。无需上传源码、.env、数据目录或开发者密钥。临时域名失效后，旧域名下的浏览器存储不会自动迁移。
+
+### 环境变量
+
+通过进程环境传入，服务不会主动加载 .env。密钥只配置在后端，避免使用 VITE_ 前缀。日志中请去除个人凭据、Cookie、上传文件和玩家标识。
+
+| 名称 | 默认值 | 作用 |
+|---|---|---|
+| PORT | 3000 | 服务监听端口 |
+| MAI_DATA_DIR | data | profiles.sqlite 和 accounts.sqlite 所在目录，进程必须有写权限 |
+| MAI_VERSION | 按版本切换日选择 25000 或 25500 | 覆盖本地国服新曲版本阈值。静态版在构建时写入 |
+| LXNS_DEVELOPER_TOKEN | 空 | 启用好友码查询，个人 API 密钥查询仍可单独使用 |
+| DF_DEVELOPER_TOKEN | 空 | 水鱼公开玩家查询的可选开发者凭据 |
+| HTTPS_PROXY | 空 | 服务端访问上游时的网络代理 |
+
+## 3. 用样例验证完整 API
+
+保持服务运行，在项目根目录另开 Bash 终端。下面的例子创建独立 Cookie 文件，先预览两条 AstroDX 成绩，再写入并回读。最后只删除这次演示创建的 ADX 档案。默认本地地址不会向任何真实玩家账号写入。
+
+```bash
+set -eu
+base=http://127.0.0.1:3000/api
+jar=$(mktemp)
+trap 'rm -f "$jar"' EXIT
+client() {
+  curl --fail-with-body -sS -b "$jar" -c "$jar" -H 'X-Mai-Client: web' "$@"
+}
+client "$base/config"
+client "$base/demo" | node -pe 'JSON.parse(require("fs").readFileSync(0)).name'
+client "$base/songs" | node -pe 'JSON.parse(require("fs").readFileSync(0)).length'
+client -H 'Content-Type: application/octet-stream' --data-binary @public/adx-example.json "$base/import/adx"
+client -H 'Content-Type: application/octet-stream' --data-binary @public/adx-example.json "$base/import/adx?confirm=1&name=Demo" | node -pe 'JSON.parse(require("fs").readFileSync(0)).message'
+client -H 'Content-Type: application/json' --data '{"source":"adx"}' "$base/query" | node -pe 'JSON.parse(require("fs").readFileSync(0)).scores.length'
+client "$base/archive/adx" | node -pe 'JSON.parse(require("fs").readFileSync(0)).scores.length'
+client -X DELETE "$base/archive/adx"
+```
+
+验证时预览结果为 `count=2`、`skipped=0`、`adx=true`，查询和导出各返回 2 条，删除返回 `{"ok":true}`。样例曲目为 MarbleBlue. 和 Aegleseeker。若预览通过、查询返回 404，先检查确认请求是否带有 confirm=1，以及后续请求是否沿用同一个 Cookie 文件。
+
+## 4. 接口约定
+
+下表以站点根目录为基准。GET 之外的请求添加 `X-Mai-Client: web`，后端拒绝浏览器发起的跨站写请求。个人凭据仅放在 `X-Player-Token` 请求头中。所有响应为 JSON，导出时带附件下载头。静态站只提供 config、demo、songs 对应的 .json 文件，本机档案操作由 src/preview.ts 执行。
+
+| 方法与路径 | 请求 | 返回 |
+|---|---|---|
+| GET /api/config | 无 | friendCode 表示是否配置落雪开发者密钥，version 为版本号 |
+| GET /api/demo | 无 | 虚构玩家 Profile |
+| GET /api/songs | 无 | Song 数组，包含基本 ID、别名与不同谱面 |
+| POST /api/query | application/json，最多 4 KB | Profile |
+| POST /api/import/{source} | application/octet-stream，原始文件字节 | Preview，不写入 |
+| POST /api/import/{source}?confirm=1 | 再次提交同一文件。可加 URL 编码的 name 参数，最多 30 字符 | 本地返回 message、profile，远端返回 message |
+| GET /api/archive/{source} | 仅 local、adx，携带原 Cookie | 含 name、scores 的 JSON |
+| DELETE /api/archive/{source} | 仅 local、adx，携带原 Cookie | 删除当前来源的档案，返回 ok |
+
+### 查询方式
+
+| 目标 | POST /api/query 请求体 | 凭据与范围 |
+|---|---|---|
+| 落雪本人 | `{"source":"lxns"}` | X-Player-Token 填个人 API 密钥，读取本人可见成绩 |
+| 落雪好友码 | `{"source":"lxns","id":"123456789012345"}` | 服务端开发者密钥。返回 Best 50 和上游允许的近期记录、趋势 |
+| 水鱼用户名 | `{"source":"df","mode":"id","id":"example"}` | 查询公开 Best 50 |
+| 水鱼 QQ | `{"source":"df","mode":"qq","id":"12345678"}` | QQ 号用字符串传递 |
+| 水鱼本人 | `{"source":"df"}` | X-Player-Token 填成绩导入 Token |
+| 本地或 AstroDX | `{"source":"local"}` 或 `{"source":"adx"}` | 已登录使用 mai_session，游客使用 mai_owner |
+
+### 上传与错误处理
+
+- 普通文件参考 [public/example.json](public/example.json)。支持 scores、records 和数组。双谱歌曲明确填写 type，取 dx 或 standard。level_index 为 0 到 4。achievements 按百分数填写，如 100.8321。
+- AstroDX 参考 [public/adx-example.json](public/adx-example.json)。只读取未加密的 JSON、raw Deflate、zlib 与 gzip。cache 使用 adx 目标。单文件上限 8 MB，解压上限 32 MB，最多 20,000 条。
+- Preview.count 是合并同谱后的条数，skipped 是未匹配行数，failures 至多展示 6 个失败原因，items 最多列 3 条样例。预览不签发上传票据，确认时后端会重新解析文件。
+- 确认写入 lxns 或 df 时，X-Player-Token 决定目标账号。只同步本人真实街机成绩。请求中途断开时先查上游结果，避免直接重复提交。项目测试使用模拟服务，未向真实账号写入。
+- 错误体为 `{"error":"可读提示"}`。400 检查格式与目标，401 或 403 检查授权和请求来源，404 检查档案和标识，413 检查文件大小，429 等待限流窗口结束，502 检查上游。查询与导入共用每 IP 每分钟 60 次的限制，反向代理下需确认实际客户端地址的识别方式。
+
+## 5. 扩展前端与数据模型
+
+| 文件 | 修改入口 |
+|---|---|
+| src/main.tsx | 五页哈希路由、主题、弹窗、档案切换与快捷键 |
+| src/Pages.tsx | Hero 玩家名牌、Best 50、曲库和成绩详情 |
+| src/Charts.tsx、src/discovery.tsx | Rating 趋势、评级分布、快速搜索和收藏 |
+| src/Dialogs.tsx、src/ui.tsx | 上传与查询表单、通用请求和模态框 |
+| src/metal.css | 最后加载的钛银主题、玩家名牌和播放器 |
+| shared/model.ts、shared/library.ts | 公共类型、曲目匹配、评分、合并与趋势 |
+| server/services.ts、server/index.ts | 第三方字段适配、路由、限流与 CSP |
+| server/archive.ts、src/preview.ts | SQLite 档案与静态版浏览器存储 |
+
+**姓名框**　总览与 Best 50 复用 Hero。Profile.name 和 code 显示昵称与账号。落雪 icon 与 name_plate 的 ID 分别映射到 icon、plate，资源缺失时使用 public/dragon.webp 和 public/banner.webp。rank 为段位文本，className 为阶级展示文字。落雪 class_rank 按 UI_FBR_Class 的 00 到 25 号图标映射为 B5 至 LEGEND。缺失阶级与 0 号 B5 分开处理。可通过落雪的 [段位列表](https://maimai.lxns.net/api/v0/maimai/course/list) 核对 course_rank。未知字段请保持可选。仅当 oldTotal 与 newTotal 之和等于 rating 时才展示等号。
+
+**成绩图标**　取自 [原插件维护者发布的 Resource CN1.55](https://github.com/Yuri-YuzuChaN/nonebot-plugin-maimaidx#配置)。按 [baka86 插件](https://github.com/baka86/baka86-nonebot-plugin-maimaidx) 的命名从 static/mai/pic/circle 取 UI_TTR_Rank_*.png，从 static/mai/pic 取 UI_MSS_MBase_Icon、UI_DNM_DaniPlate、UI_FBR_Class 三组文件，平铺到 public/ratings。评级末尾的加号对应小写 p，例 SSS+ 对应 UI_TTR_Rank_SSSp.png。FS、FSD 与 Sync 对应各自的同步图标。Insignia 组件保留图片替代文本并在图片加载失败时显示文字。素材出处在 [NOTICE](public/ratings/NOTICE.txt)，其权利独立于引擎的 MIT 许可证。
+
+**主题**　先修改 metal.css 中的 --metal、--plate、--glassInk、--rim，再检查深色模式。大数字用背景裁切保留透明渐变，正文、状态与错误提示使用实色。手机底部导航依赖 fixed 定位，避免在其祖先节点创建额外的滤镜定位上下文。动效同时尊重系统偏好与站内「减少动态效果」。
+
+**评分**　同谱主键由 id、type、index 组成。达成率保留四位小数。单曲 Rating 按定数、达成率和评级系数计算后向下取整，达成率计算上限为 100.5%。旧曲取 35 张、新曲取 15 张，宴会场排除在本地榜单之外。已有上游分组时优先使用上游结果。本地趋势每天保留一条 UTC 快照，最多 365 天。
+
+**新增查分服务**　先在 shared/model.ts 扩展 Source，再实现 server/services.ts 的适配和 server/index.ts 的来源校验、查询分支与写入分支。转换成 Profile 后再提供给前端。在 Dialogs、ServerIcon 和档案切换逻辑中声明可用操作，静态版继续只接入浏览器本地档案。给新来源补充模拟测试，覆盖未知曲目、空榜、拒绝授权与请求失败。
+
+## 6. 曲库与谱面预览
+
+更新时先执行 `npm run catalog`，再执行 `npm run preview-index`。检查 server/songs.json 与 src/preview-index.json 的差异，跑完测试后重新构建并重启。曲库参考 [baka86 插件](https://github.com/baka86/baka86-nonebot-plugin-maimaidx) 的整合规则。本次快照有 1,615 首曲目，1,372 首匹配到 5,624 张预览谱面。快照数量与外站实时可用性可能不同。
+
+- 示例路由为 `/#preview?song=1516&kind=dx&diff=5`。song 使用基本 ID，kind 取 dx、standard 或 utage，diff 等于内部 index 加 2。标准谱和宴会场使用原 ID，普通 DX 谱文件编号加 10000。
+- src/ChartPlayer.tsx 校验索引并选谱。src/timeline.ts 使用落雪的 parseSimaiChart 和 TimingTimeline。音频时间换算为谱面毫秒时，加上引擎预置的一小节时长，再减去 firstMs。src/Scope.tsx 通过 MainRenderer.renderFrame 绘制 Canvas，并使用 ResizeObserver 适应大屏与高像素密度。镜像、统计、打击特效、播放速度与流速可以独立调整。音频加载失败时会静音继续。用户也可以打开「RainCore 播放器」。
+- 引擎源码在 vendor/maimai-chart-engine，来自 [Lxns-Network 的 c51d089](https://github.com/Lxns-Network/maimai-prober-frontend/tree/c51d089593d211e877a6deaa283f2fc13ae2f739/packages/maimai-chart-engine)，保留 MIT 许可证，仅为 verbatimModuleSyntax 补充类型导入标记。引擎按需加载。更新时同步检查 ts-pattern 依赖和 public/lxns-engine-LICENSE.txt。
+- [RainCore1115 项目](https://github.com/RainCore1115/Maimai-Chart-Preview) 的公开 Pages 提供 data/simai 与 data/analysis，后者用于 AWMC 物量统计。自定义 CSP 需允许 connect-src 访问 https://raincore1115.github.io ，允许 img-src 和 media-src 访问 https://assets2.lxns.net 。这些外站请求不附带查分密钥。
+- 用「快乐合成器」测试双谱，标准谱 9+ 应指向 `song=44&kind=standard&diff=4`，DX 12+ 应指向 `song=44&kind=dx&diff=5`。这能检查曲库筛选、详情和播放链接是否一致。
+
+## 7. 发布前检查
+
+```sh
+npm test
+npm run build
+npm run build:preview
+# 以下命令要求对应站点已经启动
+node tests/browser.mjs
+APP=http://localhost:4173 node tests/browser.mjs
+LIVE_CHART=1 node tests/browser.mjs
+```
+
+浏览器测试使用 playwright-core。默认 Chromium 路径为 /usr/bin/chromium，可用 CHROME_PATH 修改。默认用模拟谱面减少网络依赖，LIVE_CHART=1 使用在线文件。检查 390 像素和桌面宽度下的名牌、深浅色、高分数字、难度切换、音频降级与档案导出。静态站若出现空白，先核对首页引用的带哈希脚本与 api/demo.json 是否来自同一批构建。
+
+上游资料见 [落雪开发者文档](https://maimai.lxns.net/docs) 和 [水鱼接口说明](https://www.diving-fish.com/maimaidx/prober/)。公开部署时遵守各服务的使用条款与素材授权。
+
+## 8. 从网页安装应用
+
+生产构建支持安装为 PWA。用 HTTPS 或本机 localhost 从根路径提供服务。在 Chrome 或 Edge 中打开「设置 → 缓存与应用 → 安装应用」，在系统弹窗确认。如果浏览器尚未提供安装弹窗，按钮会给出手动安装说明。iPhone 和 iPad 用 Safari 的「分享 → 添加到主屏幕」，有「作为网页 App 打开」开关时将它开启。应用有独立窗口和主屏幕图标。临时预览到期后无法从原网址继续更新，换域名前先导出本地成绩。
+
+安装清单位于 public/manifest.webmanifest。两种构建均由 scripts/pwa.ts 在 Vite 完成后生成 sw.js。保持 sw.js 和 HTML 可重新验证，按内容哈希长期缓存打包资源。新版安装完成后关闭旧窗口再打开。开发服务器不注册离线缓存。
+
+首次联网加载并完成缓存后可离线打开界面、样例和曲库。静态版可读取当前浏览器本地档案。服务端档案、在线查询、授权、远程上传与在线音频谱面需要网络。scripts/worker.js 只保存公开资源和样例，私人成绩、授权接口和回调不进入离线缓存。修改公开接口时必须保留这一边界。
+
+在构建后的站点运行 `APP=http://localhost:3000 node tests/pwa.mjs`。测试模拟安装提示及取消，检查缓存白名单和断网重启。真实安装需要用户点击系统确认。
+
+## 9. 落雪与水鱼 OAuth
+
+使用完整 Node 服务。在[落雪开发者平台](https://maimai.lxns.net/docs/oauth-guide)和[水鱼授权服务](https://auth.diving-fish.com/)分别登记应用。每家只需登记自己的地址，将下表域名替换为实际域名。协议、主机、端口和路径必须完全匹配。
+
+| 服务 | 回调地址 | 查分权限 | 上传追加权限 |
+|---|---|---|---|
+| 落雪 | https://mai.example.com/api/oauth/lxns/callback | read_player | write_player |
+| 水鱼 | https://mai.example.com/api/oauth/df/callback | prober.records.read | prober.records.write |
+
+复制 .env.example 为 .env。OAUTH_ORIGIN 填站点来源，例如 `https://mai.example.com`。本地测试可使用 `http://localhost:3000` 并登记对应回调。LXNS_CLIENT_ID 和 DF_CLIENT_ID 分别填应用 ID。机密客户端还需配置对应的 LXNS_CLIENT_SECRET 或 DF_CLIENT_SECRET，使用 client_secret_post。只有提供方允许公开客户端时才留空密钥。未填 ID 的提供方不会启用。密钥只交给服务端环境，勿写入前端或日志。
+
+```sh
+npm run build
+node --env-file=.env server/index.ts --production
+```
+
+1. GET /api/oauth/status 返回两家可用性、账号显示名、写权限和当前连接标识。POST /api/oauth/:site/start?access=read 返回授权网址，上传用 access=write。site 使用 lxns 或 df。非 GET 请求带 X-Mai-Client 头，值为 web。
+2. 浏览器跳转到上游。服务端使用授权码和 PKCE S256，按浏览器 Cookie 与提供方校验一次性 state，10 分钟有效。同一浏览器对同一提供方重新发起会替换旧流程。回调成功后回到总览，授权本身不会提交成绩。
+3. POST /api/query 发送 `{"source":"df","mode":"oauth"}` 或使用 lxns。上传先预览，用户确认后在原导入接口带上 X-Mai-Connection，值取当前连接标识。换号、断开或只读时拒绝写入。
+4. DELETE /api/oauth/:site 清除本站连接。彻底撤销应用权限请到提供方管理授权。服务端仅在内存保存令牌，最长 12 小时，重启后需重连。提供刷新令牌时临近到期自动刷新。多实例需保持会话落在同一进程或实现共享存储。反向代理应透传 HTTPS 协议并避免记录回调查询串。
+
+`npm test` 模拟两家授权与数据接口。正式发布前用本人测试账号验证回调、拒绝授权和只读查询，经确认后再测试写入。纯静态版没有 OAuth 回调服务。
+
+## 10. 插件功能移植建议
+
+参考 [baka86 插件](https://github.com/baka86/baka86-nonebot-plugin-maimaidx) 的命令与用途，合并同义指令后估计约 30–40 项玩家功能适合网页，含已有功能。约 20 项可基于现有曲库和成绩模型实现或完善。数字是产品规划估计，模块数与页面数并不一一对应。
+
+| 优先级 | 功能 | 数据与约束 |
+|---|---|---|
+| 已有基础 | 多源查分、B50、曲目搜索、成绩详情、导入、谱面播放 | 按数据源明确区分全量成绩与公开榜单 |
+| 第一批 | 推分建议、牌子进度、等级完成表、定数表、随机点歌 | 按新旧曲分别算入榜门槛。牌子需维护版本规则。只有 B50 时将缺失项标为未知 |
+| 第二批 | B50 变化、日报周报月报、历代定数对比、个人能力分析 | 经用户同意定期留存快照，记录曲库版本。历史定数需另接可靠来源 |
+| 后续 | 别名投稿与投票、好友对比、排行榜、猜曲绘与猜歌 | 需要身份、可见性设置、审核机制或音画素材许可 |
+
+建议先在单曲详情展示达到目标分数后的 Rating 净增量，再从进度页一键进入缺口曲目的谱面预览。群管理指令可省略，机台专属操作需单独确认官方支持范围。
+
+## 11. 组合筛选与 RainCore 分析
+
+src/Filters.tsx 管理区间、标签与收录版本，区间包含上下界。src/Pages.tsx 对同一张谱面检查难度、定数、日版收录版本和游玩状态，预览与详情沿用匹配的谱面。成绩只覆盖当前档案返回的记录。仅有 B50 时，「无成绩」也包含未入榜的记录。曲库多选状态下「有成绩」与「无成绩」互斥。
+
+src/ChartPlayer.tsx 按曲目 ID、谱面类型和难度请求 RainCore 的 data/analysis/{id}_{kind}_{diff}.json。src/Analysis.tsx 按 configAnalysis 实际字段展示物量、radarAxes 技巧雷达、evaluationAxes 倾向、difficultyTag 估算与 patterns 难点。仅有部分数据时隐藏缺失视图。难点按原始顺序显示，可按类型筛选或按 beat 排序。上游请求失败后可重试，播放不受影响。
+
+RainCore 的 totalNotes、落雪播放器连击计数和曲库定数分别沿用其数据源。例如 Aegleseeker DX Master 的 RainCore 数据为 1093 Notes，落雪播放引擎显示 1084 连击。模型基准也可能与曲库定数不同。估算值不参与玩家 Rating 计算。
+
+```sh
+node tests/filters.mjs
+node tests/analysis.mjs
+```
+
+前者使用示例档案，后者读取真实在线谱面。可用 APP 指定其他已部署站点。
+
+## 12. 移动端成绩图标
+
+src/inline 存放随应用加载的 23 枚评级与达成标记和 73 张示例曲绘缩略图。曲绘优先加载清晰版本，请求失败时使用内置缩略图。其他曲目按需访问落雪资源。替换 public/ratings 或 public/jackets 后，使用安装了 ImageMagick 的环境运行 `sh scripts/score-images.sh`，再重新构建。常规构建直接使用现有素材。
+
+`node tests/mobile-scores.mjs` 拦截独立图标、曲绘请求并模拟图片解码失败，在 10 个宽度检查评级与 RA 间距。支持 APP 指定预览地址。
+
+## 13. 设置中心
+
+通过 `/#settings` 打开，子页使用 `?show=account`、appearance、profile、scores、player、cache。src/SettingsPage.tsx 提供设置搜索与响应式导航，src/preferences.ts 管理偏好模型。主题、收藏、头像和布局保存在浏览器中，换设备需重新设置。缓存清理只操作本应用 Cache Storage 中 jackets 与 ratings 目录的下载资源。用 `node tests/settings.mjs` 验证保存、移动导航、播放器和展示精度。
+
+## 14. 站内账号与会话
+
+完整服务使用 server/accounts.ts。前端路由为 `/#login` 和 `/#register`。请求使用同源 Cookie，写请求必须带 `X-Mai-Client: web`。注册与登录使用 JSON 字段 name 和 password，用户名为 3–24 个汉字、字母、数字、下划线或短横线，密码为 10–128 个字符。登录和注册共用每 IP 每 15 分钟 20 次的限制。代理部署需校验转发来源并配置可信代理，避免共用出口触发限流。
+
+| 方法与路径 | 行为 |
+|---|---|
+| GET /api/account | 返回 name，未登录时为 null |
+| POST /api/account/register | 注册后直接登录，重名返回 409 |
+| POST /api/account/login | 认证成功后轮换会话，失败返回 401 |
+| POST /api/account/logout | 注销当前会话并清除 Cookie |
+
+密码用独立随机盐和 Node scrypt 派生。服务只保存会话随机值的 SHA-256 摘要，Cookie 为 HttpOnly、SameSite=Lax，HTTPS 下启用 Secure。会话有效期 14 天。账号档案按内部账号 ID 隔离，OAuth 连接只在对应会话有效。游客档案不会自动归并。生产部署使用 HTTPS，限制数据目录访问权限。请同时保护并备份 accounts.sqlite 与 profiles.sqlite，禁止向静态站点发布数据库、日志和 .env。
+
+`npm test` 包含独立内存数据库的会话隔离测试。下列命令在单独的临时数据目录启动浏览器测试服务，另开终端运行 `node tests/auth.mjs`，完成后停止该测试服务。测试会创建随机账号和样例档案。
+
+```sh
+npm run build
+MAI_DATA_DIR="$(mktemp -d)" PORT=3108 npm start
+```

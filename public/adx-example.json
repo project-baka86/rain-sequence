@@ -1,0 +1,4 @@
+{"version":4,"level_metadata":{
+ "example-song":{"title":"[DX] MarbleBlue.","difficulties":[{"id":5,"value":"14.5","stats":{"achievementRate":100.1349,"dxScore":2561,"maxCombo":900,"totalNotesCount":1106,"greatCount":4,"goodCount":1}}]},
+ "another-song":{"title":"Aegleseeker","difficulties":[{"id":5,"stats":{"achievementRate":99.6578,"dxScore":2748}}]}
+}}

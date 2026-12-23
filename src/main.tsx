@@ -1,0 +1,677 @@
+import { AuthPage } from "./Auth";
+import { useState, useEffect, useRef, useLayoutEffect } from "react";
+import { createRoot } from "react-dom/client";
+import { flushSync } from "react-dom";
+import { AnimatePresence, motion, MotionConfig } from "motion/react";
+import {
+  LayoutGrid,
+  Music4,
+  Trophy,
+  Library,
+  CloudUpload,
+  Moon,
+  Sun,
+  Settings as Cog,
+  Search,
+  LoaderCircle,
+  Check,
+  UsersRound,
+  CirclePlay,
+  UserRoundSearch,
+  CircleAlert,
+  Sparkles,
+  ArrowUp,
+} from "lucide-react";
+import type { Profile, Source, Song } from "../shared/model";
+import { sources } from "../shared/model";
+import { Menu, ServerIcon, request, showcase, reduced } from "./ui";
+import type { Details } from "./ui";
+import { Overview, Detail, Scores, Library as SongList } from "./Pages";
+import { sourceIds, Query, Upload } from "./Dialogs";
+import { QuickSearch, SavedContext } from "./discovery";
+import "@fontsource-variable/exo-2/wght-italic.css";
+import "@fontsource-variable/manrope/index.css";
+import "./styles.css";
+import "./polish.css";
+import "./metal.css";
+import { Preferences, readPrefs, type Prefs } from "./preferences";
+import { SettingsPage } from "./SettingsPage";
+import { Install } from "./Install";
+import { ChartPlayer } from "./ChartPlayer";
+const pages = ["成绩总览", "成绩查询", "Best 50", "曲目库", "谱面预览"];
+const icons = [LayoutGrid, Music4, Trophy, Library, CirclePlay];
+const hashes = [
+  "overview",
+  "scores",
+  "best",
+  "songs",
+  "preview",
+  "settings",
+  "login",
+  "register",
+];
+const current = () =>
+  Math.max(0, hashes.indexOf(location.hash.slice(1).split("?")[0]));
+const mode = () =>
+  current() === 4
+    ? location.hash.split("?")[1] || ""
+    : new URLSearchParams(location.hash.split("?")[1]).get("show") || "";
+const initial = localStorage.getItem("archive");
+function favorites(): number[] {
+  try {
+    const list = JSON.parse(localStorage.getItem("favorites") || "[]");
+    return Array.isArray(list) ? list.filter(Number.isInteger) : [];
+  } catch {
+    return [];
+  }
+}
+function App() {
+  const [page, select] = useState(current),
+    [filter, setFilter] = useState(mode),
+    [prefs, setPrefs] = useState(readPrefs),
+    [systemDark, setSystemDark] = useState(
+      matchMedia("(prefers-color-scheme: dark)").matches,
+    );
+  const night = prefs.theme === "system" ? systemDark : prefs.theme === "dark";
+  const less = prefs.less;
+  function update(patch: Partial<Prefs>) {
+    const next = { ...prefs, ...patch };
+    try {
+      localStorage.setItem("maipulse.preferences", JSON.stringify(next));
+      localStorage.setItem("best", next.grid ? "grid" : "list");
+      setPrefs(next);
+    } catch {
+      notify("保存失败，请检查浏览器存储空间");
+    }
+  }
+  const dark = (v: boolean) => update({ theme: v ? "dark" : "light" });
+  useEffect(() => {
+    const media = matchMedia("(prefers-color-scheme: dark)");
+    const sync = () => setSystemDark(media.matches);
+    media.addEventListener("change", sync);
+    return () => media.removeEventListener("change", sync);
+  }, []);
+  useLayoutEffect(() => {
+    document.documentElement.dataset.accent = prefs.accent;
+  }, [prefs.accent]);
+  const [profile, display] = useState<Profile>(),
+    [source, choose] = useState<Source>(
+      initial === "adx" || initial === "local"
+        ? initial
+        : showcase
+          ? "local"
+          : "lxns",
+    );
+  const [catalog, load] = useState<Song[]>([]),
+    [canCode, enable] = useState(false),
+    [saved, save] = useState(favorites);
+  const [modal, open] = useState(""),
+    [detail, inspect] = useState<Details>(),
+    [message, toast] = useState(""),
+    [error, fail] = useState(""),
+    [busy, wait] = useState(false),
+    [raised, scroll] = useState(false);
+  const timer = useRef(0),
+    sequence = useRef(0);
+  const notify = (msg: string) => {
+    toast(msg);
+    clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => toast(""), 3000);
+  };
+  const close = () => open("");
+  const go = (index: number, show = "") => {
+    if (index === 4 && index === page) return;
+    const hash =
+      hashes[index] + (show ? "?show=" + encodeURIComponent(show) : "");
+    if (location.hash !== "#" + hash) history.pushState(null, "", "#" + hash);
+    open("");
+    inspect(undefined);
+    select(index);
+    setFilter(show);
+    window.scrollTo({ top: 0, behavior: "instant" });
+  };
+  function present(p: Profile, stay = false) {
+    display(p);
+    close();
+    fail("");
+    if (p.source === "adx" || p.source === "local")
+      localStorage.setItem("archive", p.source);
+    else localStorage.removeItem("archive");
+    choose(p.source === "demo" ? (showcase ? "local" : "lxns") : p.source);
+    if (!stay) go(0);
+  }
+  async function demo(stay = false) {
+    const run = ++sequence.current;
+    wait(false);
+    fail("");
+    try {
+      const data = await request<Profile>("demo");
+      if (sequence.current === run) present(data, stay);
+    } catch {
+      if (sequence.current === run) fail("成绩加载失败，请检查网络后重试。");
+    }
+  }
+  async function lookup(
+    id: string,
+    mode: string,
+    token?: string,
+    s: Source = source,
+    stay = false,
+  ) {
+    const run = ++sequence.current;
+    wait(true);
+    try {
+      const data = await request<Profile>(
+        "query",
+        { source: s, id, mode },
+        token,
+      );
+      if (run === sequence.current) {
+        present(data, stay);
+        if (!stay) notify("已切换至 " + data.name);
+      }
+    } finally {
+      if (run === sequence.current) wait(false);
+    }
+  }
+  async function switchTo(s: Source | "demo") {
+    if (s === "demo") return demo();
+    choose(s);
+    if (s === "lxns" || s === "df") {
+      open("query");
+      return;
+    }
+    try {
+      await lookup("", "", undefined, s);
+    } catch (e) {
+      if (/暂无存档|还没有此档案/.test((e as Error).message)) open("upload");
+      else notify((e as Error).message);
+    }
+  }
+  useEffect(() => {
+    const returned = new URLSearchParams(location.hash.split("?")[1]);
+    const via = returned.get("auth"),
+      result = returned.get("result");
+    if (!showcase && (via === "lxns" || via === "df") && result) {
+      history.replaceState(null, "", "#overview");
+      const reconnect = async (msg: string) => {
+        await demo(true);
+        choose(via);
+        open("query");
+        notify(msg);
+      };
+      if (result === "read" || result === "write") {
+        lookup("", "oauth", undefined, via)
+          .then(() => {
+            if (result === "write") open("upload");
+          })
+          .catch((e) => reconnect((e as Error).message));
+      } else
+        void reconnect(
+          result === "denied"
+            ? "已取消授权"
+            : result === "scope"
+              ? "未获得所需权限"
+              : result === "invalid"
+                ? "授权请求无效或已过期"
+                : "授权失败，请检查应用配置",
+        );
+    } else if (initial === "adx" || initial === "local")
+      lookup("", "", undefined, initial, true).catch(() => demo(true));
+    else demo(true);
+    request<Song[]>("songs")
+      .then(load)
+      .catch(() => notify("曲库暂时加载失败，请刷新重试"));
+    request<{ friendCode: boolean }>("config")
+      .then((r) => enable(r.friendCode))
+      .catch(() => {});
+    const change = () => {
+      close();
+      inspect(undefined);
+      select(current());
+      setFilter(mode());
+      window.scrollTo({ top: 0 });
+    };
+    const shortcut = (e: KeyboardEvent) => {
+      if (current() >= 6) return;
+      if (
+        document.querySelector("dialog[open]") ||
+        e.isComposing ||
+        !(e.target instanceof Element) ||
+        e.target.matches("input,textarea,select")
+      )
+        return;
+      if (e.key === "/" || ((e.metaKey || e.ctrlKey) && e.key === "k")) {
+        e.preventDefault();
+        open("find");
+      }
+    };
+    const ripple = (e: PointerEvent) => {
+      const btn = (e.target as HTMLElement).closest("button");
+      if (!btn || btn.disabled || reduced() || e.button !== 0) return;
+      const rect = btn.getBoundingClientRect(),
+        size = Math.max(rect.width, rect.height) * 2;
+      btn.style.setProperty("--rx", e.clientX - rect.left - size / 2 + "px");
+      btn.style.setProperty("--ry", e.clientY - rect.top - size / 2 + "px");
+      btn.style.setProperty("--rs", size + "px");
+      btn.classList.remove("water");
+      void btn.offsetWidth;
+      btn.classList.add("water");
+    };
+    function track() {
+      scroll(window.scrollY > 380);
+    }
+    window.addEventListener("scroll", track, { passive: true });
+    window.addEventListener("hashchange", change);
+    window.addEventListener("keydown", shortcut);
+    window.addEventListener("pointerdown", ripple);
+    return () => {
+      window.removeEventListener("scroll", track);
+      window.removeEventListener("hashchange", change);
+      window.removeEventListener("keydown", shortcut);
+      window.removeEventListener("pointerdown", ripple);
+    };
+  }, []);
+  useLayoutEffect(() => {
+    document.documentElement.dataset.theme = night ? "dark" : "light";
+    document
+      .querySelector("meta[name=theme-color]")
+      ?.setAttribute("content", night ? "#171b22" : "#dce2ea");
+    document.documentElement.classList.toggle("less", less);
+    localStorage.setItem("theme", night ? "dark" : "light");
+    localStorage.setItem("reduce", less ? "1" : "0");
+  }, [night, less]);
+  function changeTheme(btn: HTMLButtonElement) {
+    if (!document.startViewTransition || reduced()) {
+      dark(!night);
+      return;
+    }
+    const rect = btn.getBoundingClientRect(),
+      x = rect.left + rect.width / 2,
+      y = rect.top + rect.height / 2,
+      end = Math.hypot(
+        Math.max(x, innerWidth - x),
+        Math.max(y, innerHeight - y),
+      );
+    const transition = document.startViewTransition(() =>
+      flushSync(() => dark(!night)),
+    );
+    transition.ready
+      .then(() =>
+        document.documentElement.animate(
+          {
+            clipPath: [0, end].map(
+              (r) => "circle(" + r + "px at " + x + "px " + y + "px)",
+            ),
+          },
+          {
+            duration: 470,
+            easing: "cubic-bezier(.22,.72,.16,1)",
+            pseudoElement: "::view-transition-new(root)",
+          },
+        ),
+      )
+      .catch(() => {});
+  }
+  function toggle(id: number) {
+    const list = saved.includes(id)
+      ? saved.filter((v) => v !== id)
+      : [id, ...saved];
+    try {
+      localStorage.setItem("favorites", JSON.stringify(list));
+      save(list);
+    } catch {
+      notify("无法保存，请检查浏览器存储权限。");
+    }
+  }
+  useEffect(() => {
+    const sync = (event: StorageEvent) => {
+      if (event.key === "mai-account-change") location.reload();
+    };
+    window.addEventListener("storage", sync);
+    return () => window.removeEventListener("storage", sync);
+  }, []);
+  if (page >= 6)
+    return (
+      <MotionConfig reducedMotion={less ? "always" : "user"}>
+        <AuthPage key={page} register={page === 7} />
+      </MotionConfig>
+    );
+  const showSearch = page === 0 || page === 2;
+  return (
+    <Preferences.Provider value={prefs}>
+      <MotionConfig reducedMotion={less ? "always" : "user"}>
+        <SavedContext.Provider value={{ saved, toggle }}>
+          <header>
+            <div className="topbar wrap">
+              <button
+                className="logo"
+                aria-label="maiPulse 首页"
+                onClick={() => go(0)}
+              >
+                <svg
+                  width="42"
+                  height="42"
+                  viewBox="0 0 44 42"
+                  fill="none"
+                  strokeWidth="7.5"
+                  strokeLinecap="round"
+                  aria-hidden="true"
+                >
+                  <path d="M5 25l3-11" />
+                  <path d="M13.5 33l7-26" />
+                  <path d="M25 32l5.8-21.5" />
+                  <path d="M37 25l2-8" />
+                </svg>
+                mai<span>Pulse</span>
+              </button>
+              <nav aria-label="主导航">
+                {pages.map((label, i) => {
+                  const Icon = icons[i];
+                  return (
+                    <button
+                      key={label}
+                      onClick={() => go(i)}
+                      className={i === page ? "active" : ""}
+                      aria-current={i === page ? "page" : undefined}
+                    >
+                      {i === page && (
+                        <motion.i
+                          className="navHighlight"
+                          layoutId="nav"
+                          transition={{
+                            type: "spring",
+                            stiffness: 460,
+                            damping: 34,
+                          }}
+                        />
+                      )}
+                      <Icon size={19} strokeWidth={i === page ? 2.35 : 2} />
+                      <span>{label}</span>
+                    </button>
+                  );
+                })}
+              </nav>
+              <div className="tools">
+                <Install compact />
+                <button
+                  className="iconBtn"
+                  aria-label={night ? "浅色模式" : "深色模式"}
+                  title="切换主题"
+                  onClick={(e) => changeTheme(e.currentTarget)}
+                >
+                  <motion.span
+                    key={String(night)}
+                    initial={{ rotate: -95, scale: 0.5 }}
+                    animate={{ rotate: 0, scale: 1 }}
+                  >
+                    {night ? <Sun /> : <Moon />}
+                  </motion.span>
+                </button>
+                <button
+                  className="iconBtn settingsBtn"
+                  title="偏好设置"
+                  aria-label="偏好设置"
+                  aria-current={page === 5 ? "page" : undefined}
+                  onClick={() => go(5)}
+                >
+                  <Cog />
+                </button>
+                <button
+                  className="primary upload"
+                  onClick={() => open("upload")}
+                >
+                  <CloudUpload size={20} />
+                  上传成绩
+                </button>
+              </div>
+            </div>
+          </header>
+          <main className="wrap">
+            <div className={"pageBar " + (showSearch ? "withSearch" : "")}>
+              <div className="pageHeading">
+                <h1>{page === 5 ? "设置" : pages[page]}</h1>
+                {profile && page < 4 && (
+                  <span
+                    className={
+                      "dataBadge " + (profile.source === "demo" ? "demo" : "")
+                    }
+                  >
+                    <i />
+                    {profile.source === "demo"
+                      ? "示例数据"
+                      : sources[profile.source]}
+                  </span>
+                )}
+              </div>
+              <div className="actionBar">
+                {showSearch && (
+                  <button
+                    type="button"
+                    className="quickOpen"
+                    onClick={() => open("find")}
+                    aria-label="快速搜索"
+                  >
+                    <Search size={19} />
+                    搜索曲名、别名或 ID <kbd>/</kbd>
+                  </button>
+                )}
+                {page === 5 ? (
+                  <button className="textButton" onClick={() => go(0)}>
+                    返回总览
+                  </button>
+                ) : page === 4 ? (
+                  <button
+                    className="primary changeMusic"
+                    onClick={() => open("find")}
+                  >
+                    <Search size={18} />
+                    切换曲目
+                  </button>
+                ) : (
+                  <Menu
+                    cls="servers"
+                    label={
+                      <>
+                        {busy ? (
+                          <LoaderCircle size={18} className="spin" />
+                        ) : showcase ? (
+                          <UsersRound size={18} />
+                        ) : (
+                          <UserRoundSearch size={18} />
+                        )}
+                        {showcase ? "切换档案" : "查询玩家"}
+                      </>
+                    }
+                    value={profile?.source || ""}
+                    onPick={(s) =>
+                      s === "account"
+                        ? go(5, "account")
+                        : switchTo(s as Source | "demo")
+                    }
+                    items={[
+                      [
+                        "account",
+                        <>
+                          <UsersRound size={18} />
+                          账号与登录
+                        </>,
+                      ],
+                      ...sourceIds.map((s): [string, React.ReactNode] => [
+                        s,
+                        <>
+                          <ServerIcon source={s} />
+                          {sources[s]}
+                        </>,
+                      ]),
+                      [
+                        "demo",
+                        <>
+                          <Sparkles size={18} />
+                          示例数据
+                        </>,
+                      ],
+                    ]}
+                  />
+                )}
+              </div>
+            </div>
+            {!profile ? (
+              error ? (
+                <div className="empty" role="alert">
+                  <CircleAlert />
+                  {error}
+                  <button className="textButton" onClick={() => demo(true)}>
+                    重新加载
+                  </button>
+                </div>
+              ) : (
+                <div
+                  className="skeleton"
+                  aria-label="正在加载成绩"
+                  role="status"
+                >
+                  <i />
+                  <i />
+                  <i />
+                </div>
+              )
+            ) : (
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.div
+                  key={page + profile.updated + (page >= 4 ? "" : filter)}
+                  initial={{ opacity: 0, y: 16 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -6, transition: { duration: 0.1 } }}
+                  transition={{ duration: 0.36, ease: [0.2, 0.85, 0.2, 1] }}
+                >
+                  {page === 5 ? (
+                    <SettingsPage
+                      profile={profile}
+                      section={filter}
+                      select={(s) => go(5, s)}
+                      update={update}
+                      demo={() => demo()}
+                      switchTo={switchTo}
+                      upload={() => open("upload")}
+                    />
+                  ) : page === 4 ? (
+                    <ChartPlayer
+                      catalog={catalog}
+                      search={filter}
+                      find={() => open("find")}
+                    />
+                  ) : page === 0 ? (
+                    <Overview
+                      profile={profile}
+                      inspect={inspect}
+                      notify={notify}
+                      onAll={() => go(1, "recent")}
+                      onBest={(fresh) => go(2, fresh ? "fresh" : "")}
+                      onGrade={(grade) => go(1, grade)}
+                    />
+                  ) : page === 3 ? (
+                    <SongList
+                      profile={profile}
+                      catalog={catalog}
+                      inspect={inspect}
+                    />
+                  ) : (
+                    <Scores
+                      profile={profile}
+                      inspect={inspect}
+                      best={page === 2}
+                      initial={filter}
+                      catalog={catalog}
+                      onGrid={(grid) => update({ grid })}
+                    />
+                  )}
+                </motion.div>
+              </AnimatePresence>
+            )}
+            <footer>
+              maiPulse <span>·</span> 舞萌 DX 查分器
+              {showcase && (
+                <>
+                  <span>·</span>本机预览
+                </>
+              )}
+            </footer>
+          </main>
+          {profile && modal === "find" && (
+            <QuickSearch
+              playing={page === 4}
+              catalog={catalog}
+              profile={profile}
+              inspect={inspect}
+              onClose={close}
+            />
+          )}
+          {modal === "upload" && (
+            <Upload
+              initial={source}
+              onClose={close}
+              done={(msg, p) => {
+                close();
+                if (p) present(p);
+                notify(msg);
+              }}
+            />
+          )}
+          {modal === "query" && (
+            <Query
+              source={source}
+              initial=""
+              lookup={lookup}
+              onClose={close}
+              canCode={canCode}
+              reason=""
+            />
+          )}
+          {detail && profile && (
+            <Detail
+              data={detail}
+              catalog={catalog}
+              profile={profile}
+              onClose={() => inspect(undefined)}
+            />
+          )}
+          <AnimatePresence>
+            {raised && (
+              <motion.button
+                key="top"
+                className="toTop"
+                aria-label="回到顶部"
+                onClick={() =>
+                  window.scrollTo({
+                    top: 0,
+                    behavior: reduced() ? "instant" : "smooth",
+                  })
+                }
+                initial={{ scale: 0 }}
+                animate={{ scale: 1 }}
+                exit={{ scale: 0 }}
+              >
+                <ArrowUp />
+              </motion.button>
+            )}
+            {message && (
+              <motion.div
+                role="status"
+                key={message}
+                className="snack"
+                initial={{ y: 28, opacity: 0 }}
+                animate={{ y: 0, opacity: 1 }}
+                exit={{ y: 22, opacity: 0 }}
+              >
+                <Check size={17} />
+                {message}
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </SavedContext.Provider>
+      </MotionConfig>
+    </Preferences.Provider>
+  );
+}
+createRoot(document.getElementById("root")!).render(<App />);

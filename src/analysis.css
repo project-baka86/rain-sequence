@@ -1,0 +1,153 @@
+.report {
+  font-size: 13px;
+  color: var(--sub);
+}
+.reportStatus,
+.reportStatus button,
+.reportTabs,
+.peak,
+.patternOptions,
+.estimate,
+.axisValues span,
+.metricGrid span {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.reportStatus {
+  font-size: 13px;
+  color: var(--muted);
+  justify-content: center;
+  margin-top: 16px;
+  min-height: 60px;
+  flex-wrap: wrap;
+}
+.reportStatus button {
+  color: var(--accent);
+  padding: 7px;
+}
+.reportTabs {
+  background: var(--soft);
+  border-radius: 24px;
+  padding: 4px;
+  gap: 1px;
+  margin: 13px 0;
+}
+.reportTabs button {
+  flex: 1 0 auto;
+  font-size: 12px;
+  font-weight: 650;
+  min-height: 33px;
+  border-radius: 18px;
+  padding: 0 4px;
+  transition: background 0.18s;
+}
+.reportTabs button[aria-pressed="true"] {
+  background: var(--card);
+  box-shadow: var(--shade);
+  color: var(--deep);
+}
+.reportBody {
+  animation: rise 0.25s var(--ease);
+}
+.report b,
+.skillPlot text {
+  color: var(--ink);
+  fill: var(--sub);
+}
+.report small {
+  display: block;
+  color: var(--muted);
+  margin-top: 11px;
+}
+.skillPlot {
+  display: block;
+  width: 100%;
+  max-width: 365px;
+  margin: auto;
+  font-size: 10px;
+  font-weight: 620;
+}
+.axisValues,
+.metricGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px 16px;
+  margin: 10px 0;
+  font-size: 12px;
+}
+.axisValues span,
+.metricGrid span {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 5px;
+}
+.peak,
+.estimate {
+  padding: 10px;
+  border-radius: 12px;
+  background: var(--tonal);
+  color: var(--deep);
+  font-size: 12px;
+  flex-wrap: wrap;
+}
+.peak b,
+.estimate b {
+  color: inherit;
+}
+.trait {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 60px 1fr 24px;
+  gap: 8px;
+  margin: 14px 0;
+}
+.trait > div,
+.trait i {
+  display: block;
+  height: 8px;
+  border-radius: 8px;
+  background: var(--soft);
+}
+.trait i {
+  background: linear-gradient(90deg, #6384f4, var(--accent));
+}
+.patternOptions select,
+.patternOptions button {
+  font-size: 12px;
+  padding: 0 8px;
+  height: 36px;
+  max-width: 66%;
+  color: var(--deep);
+}
+.patternRows {
+  max-height: 308px;
+  overflow: auto;
+  margin-top: 6px;
+  scrollbar-width: thin;
+}
+.patternRows article {
+  padding: 11px 5px;
+  border-top: 1px solid var(--line);
+}
+.patternRows span {
+  color: var(--accent);
+  font-size: 12px;
+  margin-left: 5px;
+}
+.patternRows p {
+  margin: 5px 0 0;
+  line-height: 1.55;
+  font-size: 12px;
+}
+@media (max-width: 420px) {
+  .reportTabs button {
+    font-size: 11px;
+  }
+  .report.breakdown {
+    padding: 12px;
+  }
+  .axisValues {
+    column-gap: 10px;
+  }
+}

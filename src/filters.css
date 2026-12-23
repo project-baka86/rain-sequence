@@ -1,0 +1,132 @@
+.refine {
+  margin: 0 0 16px;
+}
+.refineBar,
+.refineBar button,
+.interval {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.refineBar,
+.library .scopes {
+  flex-wrap: wrap;
+}
+.refineBar button {
+  font-size: 13px;
+  font-weight: 620;
+  color: var(--sub);
+  min-height: 35px;
+  padding: 0 12px;
+  border-radius: 22px;
+  border: 1px solid var(--line);
+  transition: background 0.18s;
+}
+.refineBar button:hover,
+.refineBar .filterPill,
+.moreToggle[aria-expanded="true"] {
+  background: var(--tonal);
+  color: var(--deep);
+  border-color: transparent;
+}
+.refineBar .clearAll {
+  margin-left: auto;
+  border-color: transparent;
+  color: var(--accent);
+}
+.moreToggle b {
+  background: var(--primary);
+  color: white;
+  border-radius: 20px;
+  min-width: 19px;
+  padding: 1px 5px;
+  font-size: 12px;
+}
+.moreToggle svg:last-child {
+  transition: transform 0.2s;
+}
+.moreToggle[aria-expanded="true"] svg:last-child {
+  transform: rotate(180deg);
+}
+.refinePanel {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 13px 16px;
+  padding: 17px;
+  background: var(--soft);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  margin-top: 12px;
+  font-size: 12px;
+  font-weight: 620;
+  color: var(--sub);
+}
+.refinePanel > * {
+  min-width: 0;
+}
+.refinePanel select,
+.interval input {
+  width: 100%;
+  height: 40px;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--ink);
+  padding: 0 9px;
+  font-size: 14px;
+  font-weight: 540;
+  margin-top: 6px;
+}
+.interval input {
+  flex: 1;
+  appearance: textfield;
+}
+.interval input::-webkit-inner-spin-button {
+  appearance: none;
+}
+.refinePanel small {
+  color: var(--accent);
+  font-size: 12px;
+}
+@media (max-width: 630px) {
+  .refinePanel {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 12px;
+    gap: 11px 8px;
+  }
+  .refinePanel select,
+  .interval input {
+    font-size: 16px;
+    padding: 0 5px;
+  }
+  .interval {
+    gap: 4px;
+  }
+  .library .scopes {
+    gap: 5px;
+  }
+  .library .scopes button {
+    padding: 0 8px;
+    flex: 1 0 auto;
+    white-space: nowrap;
+  }
+  .library .scopes button svg {
+    display: none;
+  }
+}
+@media (max-width: 375px) {
+  .refinePanel > div {
+    grid-column: 1/-1;
+  }
+}
+@media (min-width: 821px) {
+  .library .refinePanel {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1240px) {
+  .library .refinePanel {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}

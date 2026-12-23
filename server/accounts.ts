@@ -1,0 +1,139 @@
+import { randomBytes, createHash, timingSafeEqual, scrypt } from "node:crypto";
+import { DatabaseSync } from "node:sqlite";
+import express from "express";
+import type { Express, Request, Response } from "express";
+import { rateLimit } from "express-rate-limit";
+import { InputError } from "./charts.ts";
+
+const lifetime = 14 * 86400000;
+const token = () => randomBytes(32).toString("hex");
+const digest = (s: string) => createHash("sha256").update(s).digest("hex");
+const derive = (password: string, salt: string) =>
+  new Promise<Buffer>((resolve, reject) => {
+    scrypt(
+      password,
+      salt,
+      64,
+      { N: 32768, r: 8, p: 3, maxmem: 64 * 1024 * 1024 },
+      (err, key) => (err ? reject(err) : resolve(key)),
+    );
+  });
+function sessionKey(req: Request) {
+  const cookie = req.headers.cookie?.match(
+    /(?:^|;\s*)mai_session=([a-f0-9]{64})(?=;|$)/,
+  )?.[1];
+  return cookie ? digest(cookie) : "";
+}
+function cookieSettings(req: Request) {
+  return {
+    httpOnly: true,
+    sameSite: "lax" as const,
+    path: "/",
+    secure: req.secure || req.get("x-forwarded-proto") === "https",
+  };
+}
+export function registerAccounts(app: Express, path: string) {
+  const db = new DatabaseSync(path);
+  db.exec(`PRAGMA journal_mode=WAL;
+ CREATE TABLE IF NOT EXISTS accounts(id TEXT PRIMARY KEY,name TEXT NOT NULL COLLATE NOCASE UNIQUE,salt TEXT NOT NULL,hash BLOB NOT NULL);
+ CREATE TABLE IF NOT EXISTS sessions(key TEXT PRIMARY KEY,account TEXT NOT NULL REFERENCES accounts(id),expires INTEGER NOT NULL);
+ CREATE INDEX IF NOT EXISTS expires_at ON sessions(expires);`);
+  const active = db.prepare(
+    "SELECT id,name FROM accounts JOIN sessions ON accounts.id=sessions.account WHERE sessions.key=? AND expires>?",
+  );
+  const remove = db.prepare("DELETE FROM sessions WHERE key=? OR expires<=?");
+  function current(req: Request) {
+    const key = sessionKey(req);
+    if (key) return active.get(key, Date.now());
+  }
+  function login(req: Request, res: Response, id: string, name: string) {
+    const secret = token();
+    remove.run(sessionKey(req), Date.now());
+    db.prepare("INSERT INTO sessions VALUES(?,?,?)").run(
+      digest(secret),
+      id,
+      Date.now() + lifetime,
+    );
+    res.cookie("mai_session", secret, {
+      ...cookieSettings(req),
+      maxAge: lifetime,
+    });
+    res.json({ name });
+  }
+  const limit = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 20,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { error: "尝试次数过多，请稍后再试。" },
+  });
+  app.get("/api/account", (req, res) => {
+    const user = current(req);
+    if (!user && sessionKey(req))
+      res.clearCookie("mai_session", cookieSettings(req));
+    res.json({ name: user?.name ?? null });
+  });
+  app.post("/api/account/logout", (req, res) => {
+    remove.run(sessionKey(req), Date.now());
+    res.clearCookie("mai_session", cookieSettings(req));
+    res.json({ ok: true });
+  });
+  for (const action of ["login", "register"]) {
+    app.post(
+      "/api/account/" + action,
+      limit,
+      express.json({ limit: "4kb" }),
+      async (req, res) => {
+        const name =
+          typeof req.body?.name === "string" ? req.body.name.trim() : "";
+        const password = req.body?.password;
+        if (!/^[\p{L}\p{N}_-]{3,24}$/u.test(name))
+          throw new InputError(
+            "用户名需为 3–24 个字母、汉字、数字、下划线或短横线。",
+          );
+        if (
+          typeof password !== "string" ||
+          password.length < 10 ||
+          password.length > 128 ||
+          !password.trim()
+        )
+          throw new InputError("密码需为 10–128 个字符。");
+        if (action === "register") {
+          const id = token(),
+            salt = token(),
+            hash = await derive(password, salt);
+          const added = db
+            .prepare(
+              "INSERT INTO accounts VALUES(?,?,?,?) ON CONFLICT(name) DO NOTHING",
+            )
+            .run(id, name, salt, hash);
+          if (!added.changes) throw new InputError("该用户名已被使用。", 409);
+          login(req, res, id, name);
+        } else {
+          const row = db
+            .prepare("SELECT * FROM accounts WHERE name=?")
+            .get(name);
+          const hash = await derive(password, row ? String(row.salt) : token());
+          if (!row || !timingSafeEqual(hash, row.hash as Uint8Array))
+            throw new InputError("用户名或密码错误。", 401);
+          login(req, res, String(row.id), String(row.name));
+        }
+      },
+    );
+  }
+  return {
+    archiveOwner(req: Request, guest: () => string) {
+      if (!sessionKey(req)) return guest();
+      const user = current(req);
+      if (!user)
+        throw new InputError("登录状态已过期，请刷新并重新登录。", 401);
+      return "account:" + user.id;
+    },
+    connectionOwner(req: Request, guest: () => string) {
+      if (!sessionKey(req)) return guest();
+      if (!current(req)) throw new InputError("请重新登录。", 401);
+      return "session:" + sessionKey(req);
+    },
+    close: () => db.close(),
+  };
+}

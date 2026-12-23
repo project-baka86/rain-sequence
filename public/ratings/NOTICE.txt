@@ -1,0 +1,7 @@
+maiPulse 1.3 · 成绩与名牌图标
+资源包 Resource CN1.55，取自 Yuri-YuzuChaN / nonebot-plugin-maimaidx 的配置说明。
+https://github.com/Yuri-YuzuChaN/nonebot-plugin-maimaidx
+字段与资源目录参考 baka86 / baka86-nonebot-plugin-maimaidx。
+https://github.com/baka86/baka86-nonebot-plugin-maimaidx
+来自 static/mai/pic/circle 的 UI_TTR_Rank 评级，以及 static/mai/pic 的 UI_MSS_MBase_Icon、UI_DNM_DaniPlate、UI_FBR_Class。
+资源包来自插件作者的公开下载，原图未改动。相关图像、商标和美术作品权利归各自权利人。谱面引擎的 MIT 许可不覆盖这些图像。

@@ -1,0 +1,232 @@
+.authShell {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: clamp(18px, 4vw, 55px);
+  background: radial-gradient(
+    ellipse at 18% 40%,
+    var(--tonal),
+    transparent 65%
+  );
+}
+.authFrame.card {
+  display: grid;
+  grid-template-columns: 1fr 1.05fr;
+  max-width: 975px;
+  width: 100%;
+  padding: 10px;
+  border-radius: 35px;
+  overflow: hidden;
+  box-shadow:
+    var(--shade),
+    0 30px 80px #24355614;
+}
+.authArtwork {
+  position: relative;
+  border-radius: 26px;
+  background:
+    linear-gradient(160deg, #131e3f6b, transparent 35%),
+    url("/banner.webp") 76% center/cover;
+  overflow: hidden;
+}
+.authWordmark,
+.authReturn,
+.authTabs,
+.authForm label span,
+.siteAccount,
+.siteAccount span,
+.siteAccount a,
+.siteAccount button,
+.authGuest,
+.authForm button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.authWordmark {
+  position: absolute;
+  top: 23px;
+  left: 23px;
+  padding: 7px 15px;
+  border-radius: 18px;
+  font-family: var(--sport);
+  font-weight: 900;
+  font-size: 23px;
+  font-style: italic;
+  letter-spacing: -1px;
+  background: #ffffffeb;
+  color: #1b2842;
+  box-shadow: 0 4px 18px #10183818;
+}
+.authForm {
+  padding: 30px clamp(26px, 4vw, 54px) 22px;
+  min-width: 0;
+}
+.authForm a,
+.siteAccount a,
+.siteAccount button {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--deep);
+  text-decoration: none;
+}
+.authForm .authReturn {
+  color: var(--sub);
+  width: fit-content;
+}
+.authForm h1 {
+  font-size: 30px;
+  margin: 28px 0 9px;
+  letter-spacing: -0.8px;
+}
+.authForm p,
+.authForm small {
+  color: var(--sub);
+  line-height: 1.65;
+  font-size: 14px;
+}
+.authTabs {
+  background: var(--soft);
+  padding: 4px;
+  border-radius: 24px;
+  margin: 22px 0;
+  gap: 4px;
+}
+.authTabs a {
+  flex: 1;
+  text-align: center;
+  line-height: 37px;
+  color: var(--sub);
+  border-radius: 20px;
+}
+.authTabs a[aria-current="page"] {
+  background: var(--card);
+  box-shadow: var(--shade);
+  color: var(--deep);
+}
+.authForm fieldset {
+  margin: 0;
+  padding: 0;
+  border: none;
+  min-width: 0;
+  display: grid;
+  gap: 16px;
+}
+.authForm label {
+  font-size: 13px;
+  color: var(--sub);
+  font-weight: 650;
+}
+.authForm label span {
+  margin-top: 6px;
+  background: var(--soft);
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  height: 49px;
+}
+.authForm label span:focus-within {
+  outline: 2px solid var(--accent);
+}
+.authForm input {
+  font-size: 16px;
+  flex: 1;
+  min-width: 0;
+  color: var(--ink);
+  background: transparent;
+}
+.authForm button {
+  justify-content: center;
+}
+.authForm button[type="submit"] {
+  height: 49px;
+  margin-top: 5px;
+  background: var(--primary);
+  color: white;
+  border-radius: 26px;
+}
+.authForm fieldset:disabled {
+  opacity: 0.62;
+}
+.authForm p.error {
+  color: var(--ink);
+  padding: 9px;
+  background: #f8887020;
+  border-radius: 12px;
+  margin: 0;
+}
+.authForm small {
+  display: block;
+  font-size: 12px;
+  margin-top: 14px;
+  text-align: center;
+}
+.authGuest {
+  justify-content: center;
+  padding: 13px 0 3px;
+}
+.siteAccount {
+  background: var(--tonal);
+  color: var(--deep);
+  border-radius: 18px;
+  margin: 0 0 14px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  padding: 16px;
+  font-size: 14px;
+  font-weight: 700;
+}
+.siteAccount span {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 760px) {
+  .authShell {
+    padding: 12px;
+    align-items: start;
+  }
+  .authFrame.card {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 495px;
+    border-radius: 27px;
+    padding: 7px;
+  }
+  .authArtwork {
+    height: clamp(100px, 17vh, 160px);
+    background-position: 70% 42%;
+    border-radius: 21px;
+  }
+  .authWordmark {
+    left: 13px;
+    top: 13px;
+    font-size: 18px;
+    padding: 5px 10px;
+    border-radius: 13px;
+  }
+  .authWordmark img {
+    width: 26px;
+    height: 26px;
+  }
+  .authForm {
+    padding: 17px 14px;
+  }
+  .authForm h1 {
+    font-size: 26px;
+    margin: 15px 0 4px;
+  }
+  .authForm p {
+    margin: 0;
+    font-size: 13px;
+  }
+  .authTabs {
+    margin: 15px 0;
+  }
+  .authForm fieldset {
+    gap: 12px;
+  }
+  .authForm label span {
+    height: 45px;
+  }
+  .authForm small {
+    font-size: 11px;
+  }
+}

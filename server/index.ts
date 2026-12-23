@@ -1,0 +1,200 @@
+import { registerAccounts } from "./accounts.ts";
+import { registerOAuth } from "./oauth.ts";
+import { mkdirSync } from "node:fs";
+import { randomBytes } from "node:crypto";
+import { setGlobalProxyFromEnv } from "node:http";
+import express from "express";
+import helmet from "helmet";
+import { rateLimit } from "express-rate-limit";
+import { InputError, songs, newVersion } from "./charts.ts";
+import { sample } from "./demo.ts";
+import { openArchive } from "./archive.ts";
+import { parseImport } from "./import.ts";
+import { queryLx, queryDf, submit, exportRows } from "./services.ts";
+import type { Request, Response, NextFunction } from "express";
+const production = process.argv.includes("--production");
+const dataDir = process.env.MAI_DATA_DIR || "data";
+mkdirSync(dataDir, { recursive: true, mode: 0o700 });
+const store = openArchive(dataDir + "/profiles.sqlite");
+if (process.env.HTTPS_PROXY || process.env.https_proxy) setGlobalProxyFromEnv();
+const app = express();
+app.disable("x-powered-by");
+app.use(
+  helmet({
+    contentSecurityPolicy: production
+      ? {
+          directives: {
+            "img-src": ["'self'", "data:", "https://assets2.lxns.net"],
+            "media-src": ["https://assets2.lxns.net"],
+            "connect-src": ["'self'", "https://raincore1115.github.io"],
+            "upgrade-insecure-requests": null,
+          },
+        }
+      : false,
+  }),
+);
+app.use("/api", (req, res, next) => {
+  res.set("Cache-Control", "no-store");
+  if (
+    req.method !== "GET" &&
+    (req.get("x-mai-client") !== "web" ||
+      req.get("sec-fetch-site") === "cross-site")
+  ) {
+    return next(new InputError("请求来源无效。", 403));
+  }
+  next();
+});
+const limit = rateLimit({
+  windowMs: 60000,
+  limit: 60,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "操作过于频繁，请稍后重试。" },
+});
+function guest(req: Request, res: Response) {
+  const key = req.headers.cookie?.match(
+    /(?:^|;\s*)mai_owner=([a-f0-9]{64})(?=;|$)/,
+  )?.[1];
+  if (key) return key;
+  const id = randomBytes(32).toString("hex");
+  res.cookie("mai_owner", id, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: req.secure || req.get("x-forwarded-proto") === "https",
+    maxAge: 365 * 86400000,
+  });
+  return id;
+}
+const accounts = registerAccounts(app, dataDir + "/accounts.sqlite");
+const owner = (req: Request, res: Response) =>
+  accounts.archiveOwner(req, () => guest(req, res));
+const connectionOwner = (req: Request, res: Response) =>
+  accounts.connectionOwner(req, () => guest(req, res));
+const oauthAccess = registerOAuth(app, connectionOwner, limit);
+function checkSource(s: string) {
+  if (s !== "local" && s !== "adx" && s !== "df" && s !== "lxns")
+    throw new InputError("未知的服务器。");
+  return s;
+}
+app.get("/api/config", (_req, res) =>
+  res.json({
+    friendCode: !!process.env.LXNS_DEVELOPER_TOKEN,
+    version: newVersion,
+  }),
+);
+app.get("/api/songs", (_req, res) =>
+  res.set("Cache-Control", "public, max-age=3600").json(songs),
+);
+app.get("/api/demo", (_req, res) => res.json(sample()));
+app.post(
+  "/api/query",
+  limit,
+  express.json({ limit: "4kb" }),
+  async (req, res) => {
+    const source = checkSource(req.body?.source);
+    const id = String(req.body.id || "").trim();
+    const bearer =
+      req.body.mode === "oauth" && (source === "lxns" || source === "df");
+    const token = bearer
+      ? await oauthAccess(source, connectionOwner(req, res))
+      : req.get("x-player-token")?.trim();
+    if (source === "lxns") return res.json(await queryLx(id, token, bearer));
+    if (source === "df")
+      return res.json(await queryDf(id, token, req.body.mode === "qq", bearer));
+    const result = store.read(owner(req, res), source);
+    if (!result) throw new InputError("暂无存档，请先上传成绩。", 404);
+    res.json(result);
+  },
+);
+app.post(
+  "/api/import/:source",
+  limit,
+  express.raw({
+    type: "application/octet-stream",
+    limit: "8mb",
+    inflate: false,
+  }),
+  async (req, res) => {
+    const source = checkSource(String(req.params.source));
+    if (!Buffer.isBuffer(req.body)) throw new InputError("请上传文件。");
+    const { preview, scores } = await parseImport(req.body);
+    if (preview.adx && source !== "adx")
+      throw new InputError("检测到 AstroDX cache，请将目标切换到 AstroDX。");
+    if (req.query.confirm !== "1") return res.json(preview);
+    if (source === "df" || source === "lxns") {
+      const connection = req.get("x-mai-connection");
+      const token = connection
+        ? await oauthAccess(source, connectionOwner(req, res), connection)
+        : req.get("x-player-token")?.trim();
+      if (!token) throw new InputError("请填写上传凭据。");
+      return res.json({
+        message: await submit(source, token, scores, !!connection),
+      });
+    }
+    const name = String(req.query.name || "")
+      .trim()
+      .slice(0, 30);
+    const data = store.merge(owner(req, res), source, scores, name);
+    res.json({
+      profile: data,
+      message: "已合并 " + scores.length + " 条成绩。",
+    });
+  },
+);
+app.get("/api/archive/:source", (req, res) => {
+  const source = checkSource(String(req.params.source));
+  if (source !== "local" && source !== "adx")
+    throw new InputError("仅提供本地档案导出。");
+  const data = store.read(owner(req, res), source);
+  if (!data) throw new InputError("暂无存档。", 404);
+  res.attachment(source + "-scores.json").json({
+    name: data.name,
+    scores: exportRows(data.scores).map((s, i) => ({
+      ...s,
+      play_time: data.scores[i].time,
+    })),
+  });
+});
+app.delete("/api/archive/:source", (req, res) => {
+  const source = checkSource(String(req.params.source));
+  if (source !== "local" && source !== "adx")
+    throw new InputError("只能删除本地档案。");
+  store.remove(owner(req, res), source);
+  res.json({ ok: true });
+});
+app.use("/api", (_req, _res, next) =>
+  next(new InputError("未知的接口。", 404)),
+);
+app.use(
+  (
+    err: Error & { status?: number },
+    _req: Request,
+    res: Response,
+    _next: NextFunction,
+  ) => {
+    if (err instanceof InputError)
+      return res.status(err.status).json({ error: err.message });
+    if (err.status === 413)
+      return res.status(413).json({ error: "文件超过 8 MB。" });
+    if (err.status === 400)
+      return res.status(400).json({ error: "请求格式错误。" });
+    console.warn("Request failed:", err.name);
+    res.status(500).json({ error: "服务暂时不可用，请稍后重试。" });
+  },
+);
+if (production) app.use(express.static("dist"));
+else {
+  const { createServer } = await import("vite");
+  const vite = await createServer({
+    server: {
+      middlewareMode: true,
+      fs: {
+        deny: [".env", ".env.*", "*.{crt,pem}", "**/.git/**", "**/data/**"],
+      },
+    },
+    appType: "spa",
+  });
+  app.use(vite.middlewares);
+}
+const port = Number(process.env.PORT || 3000);
+app.listen(port, "0.0.0.0", () => console.log("maiPulse on port " + port));
