@@ -134,6 +134,7 @@ export function registerAccounts(app: Express, path: string) {
       if (!current(req)) throw new InputError("请重新登录。", 401);
       return "session:" + sessionKey(req);
     },
+    check: () => db.prepare("SELECT 1 FROM sqlite_schema LIMIT 1").get(),
     close: () => db.close(),
   };
 }

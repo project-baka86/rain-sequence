@@ -1,3 +1,4 @@
+import { batch, type Batch } from "../shared/uploads";
 // Static preview only. Parse local archives on-device, without an upload or credentials.
 import { createLibrary } from "../shared/library";
 import type { Song, Score, Profile } from "../shared/model";
@@ -17,7 +18,7 @@ async function library() {
   }
 }
 const key = (id: Local) => "maiPulse.profile." + id;
-function read(id: Local): Profile | undefined {
+function read(id: Local): (Profile & { uploads?: Batch[] }) | undefined {
   const raw = localStorage.getItem(key(id));
   return raw ? JSON.parse(raw) : undefined;
 }
@@ -86,18 +87,32 @@ export async function localAction(
     throw Error("检测到 AstroDX cache，请选择 AstroDX。");
   const params = new URLSearchParams(query);
   if (params.get("confirm") !== "1") return preview;
+  const old = read(id);
   const profile = db.mergeArchive(
     id,
     scores,
     params.get("name")?.trim().slice(0, 30) || "",
-    read(id),
+    old,
   );
   try {
-    localStorage.setItem(key(id), JSON.stringify(profile));
+    localStorage.setItem(
+      key(id),
+      JSON.stringify({
+        ...profile,
+        uploads: [
+          batch(id, scores, old?.scores ?? [], profile.updated),
+          ...(old?.uploads || []),
+        ],
+      }),
+    );
   } catch {
     throw Error("浏览器空间不足或无法写入。原档案未修改。");
   }
-  return { profile, message: "已在本机合并 " + scores.length + " 条成绩" };
+  return {
+    profile,
+    at: profile.updated,
+    message: "已在本机合并 " + scores.length + " 条成绩",
+  };
 }
 export function exportProfile(p: Profile) {
   const scores = p.scores.map((s: Score) => ({
@@ -119,4 +134,11 @@ export function exportProfile(p: Profile) {
   a.download = p.source + "-scores.json";
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+}
+
+export function uploads() {
+  return [
+    ...(read("local")?.uploads || []),
+    ...(read("adx")?.uploads || []),
+  ].sort((a, b) => b.at.localeCompare(a.at));
 }

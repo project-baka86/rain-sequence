@@ -1,5 +1,7 @@
 # maiPulse · 舞萌 DX 查分器
 
+[生产部署指南](DEPLOY.md) · 单机 Docker Compose、Caddy HTTPS、备份与恢复
+
 [开发者指南](DEVELOPER.md) · [设计灵感](DESIGN.md)
 
 从零编写的 React、TypeScript、Express 和 SQLite 应用。建议使用 Node.js 24.5 或更新的 24 LTS。运行时使用内置 SQLite，数据目录应持久化。

@@ -1,3 +1,4 @@
+import { stamp } from "../shared/uploads";
 import { Access, useLinks, Connections } from "./access";
 
 import { useState, useRef } from "react";
@@ -114,14 +115,18 @@ export function Upload({
     fail("");
     wait(true);
     try {
-      const result = await request<{ message: string; profile?: Profile }>(
+      const result = await request<{
+        message: string;
+        at: string;
+        profile?: Profile;
+      }>(
         "import/" + source + "?confirm=1&name=" + encodeURIComponent(name),
         file,
         token,
         false,
         grant,
       );
-      done(result.message, result.profile);
+      done(result.message + " · " + stamp(result.at), result.profile);
     } catch (e) {
       fail((e as Error).message);
     } finally {

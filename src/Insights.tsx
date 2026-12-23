@@ -1,0 +1,352 @@
+import { useState, useContext } from "react";
+import {
+  Heart,
+  TrendingUp,
+  Layers,
+  Medal,
+  ChartNoAxesCombined,
+  Scale,
+} from "lucide-react";
+import {
+  scoreKey,
+  difficulties,
+  grade,
+  type Profile,
+  type Song,
+  type Score,
+} from "../shared/model";
+import { fitRows, strength, suggestions } from "../shared/insights";
+import { SavedContext } from "./discovery";
+import { Cover, type Inspect } from "./ui";
+import data from "./fit.json";
+import "./insights.css";
+const tabs = [
+  "底力分析",
+  "含金量",
+  "含水量",
+  "推分推荐",
+  "等级完成表",
+  "牌子进度",
+  "练习清单",
+];
+const icons = [
+  ChartNoAxesCombined,
+  Scale,
+  Scale,
+  TrendingUp,
+  Layers,
+  Medal,
+  Heart,
+];
+const types = ["standard", "dx"] as const;
+const charts = (song: Song) =>
+  types.flatMap((type) =>
+    song.difficulties[type].map((c) => ({
+      song,
+      type,
+      c,
+      id: song.id,
+      index: c.difficulty,
+    })),
+  );
+export function Insights({
+  profile: p,
+  catalog,
+  inspect,
+}: {
+  profile: Profile;
+  catalog: Song[];
+  inspect: Inspect;
+}) {
+  const [tab, change] = useState(-1),
+    [limit, more] = useState(10),
+    [level, setLevel] = useState("14"),
+    [goal, setGoal] = useState("SSS"),
+    [version, choose] = useState("FESTiVAL"),
+    [plate, rule] = useState("极"),
+    [missing, only] = useState(false);
+  const { saved, toggle } = useContext(SavedContext);
+  function render() {
+    const row = (s: Score, left: string, right: string) => (
+      <div className="practiceRow" key={scoreKey(s)}>
+        <button onClick={() => inspect({ score: s })}>
+          <Cover id={s.id} title={s.title} />
+          <span>
+            <strong>{s.title}</strong>
+            <small>
+              {s.type === "dx" ? "DX" : "SD"} · {difficulties[s.index]}{" "}
+              {s.ds.toFixed(1)} · {left}
+            </small>
+          </span>
+          <b>{right}</b>
+        </button>
+        <button
+          aria-label={"练习 " + s.title}
+          aria-pressed={saved.includes(s.id)}
+          onClick={() => toggle(s.id)}
+        >
+          <Heart
+            size={17}
+            fill={saved.includes(s.id) ? "currentColor" : "none"}
+          />
+        </button>
+      </div>
+    );
+    function list<T>(items: T[], draw: (item: T) => React.ReactNode) {
+      return (
+        <>
+          {items.length ? (
+            items.slice(0, limit).map(draw)
+          ) : (
+            <p>暂无符合条件的记录</p>
+          )}
+          {items.length > limit && (
+            <button className="textButton" onClick={() => more(limit + 20)}>
+              再看 {Math.min(20, items.length - limit)} 条
+            </button>
+          )}
+        </>
+      );
+    }
+    if (tab === 0) {
+      const bands = strength(p.scores),
+        base = bands.find((b) => b.n >= 5 && b.median >= 100);
+      return (
+        <>
+          <h3>
+            稳定 SSS 参考段　
+            {base
+              ? base.ds.toFixed(1) + "–" + (base.ds + 0.4).toFixed(1)
+              : "暂无"}
+          </h3>
+          <p>
+            取至少 5 张且达成率中位数 ≥ 100% 的最高定数段。仅统计已知 Master 和
+            Re:Master 最佳成绩，B50 样本可能偏高。
+          </p>
+          {bands.map((b) => (
+            <div className="strengthRow" key={b.ds}>
+              <b>
+                {b.ds.toFixed(1)}–{(b.ds + 0.4).toFixed(1)}
+              </b>
+              <span>{b.n} 张</span>
+              <span>中位 {b.median.toFixed(2)}%</span>
+              <span>SSS {(b.sss * 100).toFixed()}%</span>
+              <progress value={b.sss} max="1" />
+            </div>
+          ))}
+        </>
+      );
+    }
+    if (tab === 1 || tab === 2) {
+      const all = [...p.old, ...p.fresh],
+        fit = fitRows(all, data.values),
+        sign = tab === 1 ? 1 : -1;
+      if (tab === 2) fit.reverse();
+      return (
+        <>
+          <h3>
+            平均{tabs[tab]}　
+            {fit.length
+              ? (
+                  (sign * fit.reduce((sum, r) => sum + r.gold, 0)) /
+                  fit.length
+                ).toFixed(3)
+              : "—"}
+          </h3>
+          <p>
+            {tab === 1 ? "拟合难度 − 定数" : "定数 − 拟合难度"} · B50 有效{" "}
+            {fit.length}/{all.length} 张 · 水鱼统计 {data.date}
+            。仅反映难度差异。
+          </p>
+          {list(fit, ({ s, fit, gold }) =>
+            row(
+              s,
+              "拟合 " + fit.toFixed(3),
+              (sign * gold > 0 ? "+" : "") + (sign * gold).toFixed(3),
+            ),
+          )}
+        </>
+      );
+    }
+    if (tab === 3)
+      return (
+        <>
+          <p>
+            从已知成绩中找下一个能推分的评级，按达成率差距排序。每首独立计算替换后的净增量，点爱心加入练习清单。
+          </p>
+          {list(suggestions(p, catalog), ({ s, target, gain, fresh }) =>
+            row(
+              s,
+              s.achievement.toFixed(3) + "% → " + grade(target),
+              (fresh ? "B15" : "B35") + " +" + gain,
+            ),
+          )}
+        </>
+      );
+    if (tab === 6)
+      return (
+        <>
+          <p>与曲库收藏同步。点击曲目查看谱面和成绩。</p>
+          {list(
+            catalog.filter((s) => saved.includes(s.id)),
+            (s) => (
+              <div key={s.id} className="practiceRow">
+                <button onClick={() => inspect({ song: s })}>
+                  <Cover id={s.id} title={s.title} />
+                  <strong>{s.title}</strong>
+                </button>
+                <button
+                  aria-label={"移除 " + s.title}
+                  onClick={() => toggle(s.id)}
+                >
+                  <Heart size={18} fill="currentColor" />
+                </button>
+              </div>
+            ),
+          )}
+        </>
+      );
+    const isPlate = tab === 5;
+    const all = catalog.filter((s) => s.id < 100000).flatMap(charts);
+    const choices = [
+      ...new Set(
+        all.flatMap(({ c }) => (isPlate ? (c.jp ? [c.jp] : []) : [c.level])),
+      ),
+    ].sort((a, b) =>
+      isPlate
+        ? a.localeCompare(b)
+        : parseInt(b) - parseInt(a) || b.length - a.length,
+    );
+    const targets = isPlate
+      ? ["极", "将", "神", "舞舞"]
+      : ["S", "SS", "SSS", "SSS+", "FC", "AP", "FDX"];
+    const target = isPlate ? plate : goal;
+    const threshold: Record<string, number> = {
+      S: 97,
+      SS: 99,
+      SSS: 100,
+      "SSS+": 100.5,
+      将: 100,
+    };
+    const records = new Map(p.scores.map((s) => [scoreKey(s), s]));
+    const items = all
+      .filter(({ c, index }) =>
+        isPlate ? c.jp === version && index < 4 : c.level === level,
+      )
+      .map((x) => {
+        const s = records.get(scoreKey(x));
+        const ok =
+          s &&
+          (target in threshold
+            ? s.achievement >= threshold[target]
+            : ["极", "FC"].includes(target)
+              ? !!s.fc
+              : ["神", "AP"].includes(target)
+                ? s.fc.startsWith("ap")
+                : s.fs.startsWith("fsd"));
+        return { ...x, s, ok };
+      })
+      .sort(
+        (a, b) =>
+          Number(!!a.ok) - Number(!!b.ok) || b.c.level_value - a.c.level_value,
+      );
+    const done = items.filter((x) => x.ok).length;
+    return (
+      <>
+        <div className="goalBar">
+          <select
+            aria-label={isPlate ? "收录版本" : "目标等级"}
+            value={isPlate ? version : level}
+            onChange={(e) => {
+              (isPlate ? choose : setLevel)(e.target.value);
+              more(10);
+            }}
+          >
+            {choices.map((s) => (
+              <option key={s}>{s}</option>
+            ))}
+          </select>
+          <select
+            aria-label="完成目标"
+            value={target}
+            onChange={(e) => {
+              (isPlate ? rule : setGoal)(e.target.value);
+              more(10);
+            }}
+          >
+            {targets.map((x) => (
+              <option key={x}>{x}</option>
+            ))}
+          </select>
+          <label>
+            <input
+              type="checkbox"
+              checked={missing}
+              onChange={(e) => only(e.target.checked)}
+            />{" "}
+            隐藏已完成
+          </label>
+        </div>
+        <h3>
+          已完成 {done} / {items.length}　未知{" "}
+          {items.filter((x) => !x.s).length}
+        </h3>
+        <progress value={done} max={items.length || 1} />
+        <p>
+          {isPlate
+            ? "按日版收录版本估算 Basic 至 Master。极 FC、将 SSS、神 AP、舞舞 FDX，含更高标记。特殊牌及删曲例外未校正。"
+            : ""}
+          无记录的谱面标为未知。
+        </p>
+        {list(
+          items.filter((x) => !missing || !x.ok),
+          (x) => (
+            <div className="practiceRow" key={scoreKey(x)}>
+              <button
+                onClick={() =>
+                  inspect({
+                    song: x.song,
+                    chart: { id: x.id, index: x.index, type: x.type },
+                  })
+                }
+              >
+                <Cover id={x.id} title={x.song.title} />
+                <span>
+                  <strong>{x.song.title}</strong>
+                  <small>
+                    {x.type === "dx" ? "DX" : "SD"} · {difficulties[x.index]}{" "}
+                    {x.c.level}
+                  </small>
+                </span>
+                <b>{x.ok ? "已完成" : x.s ? "未达标" : "未知"}</b>
+              </button>
+            </div>
+          ),
+        )}
+      </>
+    );
+  }
+  return (
+    <div className="insights card">
+      <div className="insightTabs">
+        {tabs.map((title, i) => {
+          const Icon = icons[i];
+          return (
+            <button
+              key={title}
+              aria-expanded={tab === i}
+              onClick={() => {
+                change(i === tab ? -1 : i);
+                more(10);
+              }}
+            >
+              <Icon size={15} />
+              {title}
+            </button>
+          );
+        })}
+      </div>
+      {tab >= 0 && <div className="insightBody">{render()}</div>}
+    </div>
+  );
+}

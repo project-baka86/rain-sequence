@@ -1,0 +1,160 @@
+.insights.card {
+  padding: 16px;
+  margin: 16px 0;
+}
+.insightTabs,
+.goalBar,
+.practiceRow,
+.practiceRow button,
+.strengthRow,
+.batchRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.insightTabs,
+.goalBar,
+.strengthRow,
+.batchRow {
+  flex-wrap: wrap;
+}
+.insightTabs button,
+.goalBar select {
+  font-size: 13px;
+  border-radius: 22px;
+  padding: 10px 14px;
+  background: var(--soft);
+  color: var(--sub);
+  gap: 6px;
+  font-weight: 650;
+  min-height: 39px;
+  max-width: 100%;
+}
+.insightTabs button[aria-expanded="true"],
+.insightTabs button:hover {
+  background: var(--tonal);
+  color: var(--deep);
+}
+.insightBody {
+  margin: 18px auto 0;
+  max-width: 830px;
+  animation: rise 0.2s var(--ease);
+}
+.insightBody p,
+.insightBody small,
+.strengthRow,
+.goalBar,
+.batchRow time,
+.batchRow small {
+  color: var(--sub);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.insightBody h3 {
+  font-size: 18px;
+  margin: 14px 0;
+}
+.strengthRow,
+.practiceRow,
+.batchRow {
+  justify-content: space-between;
+  width: 100%;
+  border-top: 1px solid var(--line);
+  padding: 12px 0;
+  text-align: left;
+}
+.insightBody progress {
+  width: 100%;
+  accent-color: var(--primary);
+  height: 9px;
+}
+.practiceRow button:first-child {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  justify-content: flex-start;
+}
+.practiceRow button:nth-child(2) {
+  color: var(--accent);
+  padding: 9px;
+}
+.practiceRow span,
+.practiceRow strong {
+  min-width: 0;
+}
+.practiceRow strong {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 15px;
+}
+.practiceRow .cover {
+  width: 44px;
+  height: 44px;
+  flex: none;
+}
+.practiceRow b,
+.batchRow b {
+  margin-left: auto;
+  color: var(--deep);
+  font-size: 14px;
+  white-space: nowrap;
+}
+.practiceRow small {
+  display: block;
+}
+.batchRow strong {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.batchRow small {
+  flex-basis: 100%;
+}
+.batchRow {
+  gap: 5px;
+}
+button.batchRow:hover {
+  background: var(--tonal);
+}
+.batchSearch {
+  background: var(--soft);
+  padding: 12px;
+  border-radius: 12px;
+  color: var(--ink);
+  width: 100%;
+  margin-bottom: 10px;
+}
+.listPage > .textButton {
+  margin-bottom: 12px;
+}
+@media (max-width: 650px) {
+  .insightTabs {
+    gap: 6px;
+  }
+  .insightTabs button {
+    padding: 8px 10px;
+    font-size: 12px;
+  }
+  .practiceRow,
+  .practiceRow button {
+    gap: 6px;
+  }
+  .practiceRow .cover {
+    width: 34px;
+    height: 34px;
+  }
+  .practiceRow small,
+  .strengthRow {
+    font-size: 11px;
+  }
+  .practiceRow b {
+    font-size: 12px;
+  }
+  .insights.card {
+    padding: 12px;
+  }
+  .strengthRow {
+    gap: 5px;
+  }
+}

@@ -1,3 +1,4 @@
+import { batch, type Batch } from "../shared/uploads.ts";
 import { DatabaseSync } from "node:sqlite";
 import type { Profile, Score } from "../shared/model.ts";
 import { mergeArchive } from "./charts.ts";
@@ -8,6 +9,32 @@ export function openArchive(path: string) {
   db.exec(
     "PRAGMA journal_mode=WAL;CREATE TABLE IF NOT EXISTS archives(owner TEXT,source TEXT,profile TEXT NOT NULL, PRIMARY KEY(owner,source))",
   );
+  db.exec(
+    "CREATE TABLE IF NOT EXISTS uploads(id INTEGER PRIMARY KEY AUTOINCREMENT,owner TEXT NOT NULL,source TEXT NOT NULL,at TEXT NOT NULL,count INTEGER,added INTEGER,improved INTEGER,items TEXT NOT NULL); CREATE INDEX IF NOT EXISTS by_owner ON uploads(owner,id)",
+  );
+  function record(owner: string, b: Batch) {
+    db.prepare(
+      "INSERT INTO uploads(owner,source,at,count,added,improved,items) VALUES(?,?,?,?,?,?,?)",
+    ).run(
+      owner,
+      b.source,
+      b.at,
+      b.count,
+      b.added,
+      b.improved,
+      JSON.stringify(b.items),
+    );
+  }
+  function atomic(fn: () => void) {
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      fn();
+      db.exec("COMMIT");
+    } catch (e) {
+      db.exec("ROLLBACK");
+      throw e;
+    }
+  }
   const get = db.prepare(
     "SELECT profile FROM archives WHERE owner=? AND source=?",
   );
@@ -25,13 +52,40 @@ export function openArchive(path: string) {
   ) {
     const previous = read(owner, source);
     const result = mergeArchive(source, rows, name, previous);
-    put.run(owner, source, JSON.stringify(result));
+    atomic(() => {
+      put.run(owner, source, JSON.stringify(result));
+      record(
+        owner,
+        batch(source, rows, previous?.scores ?? [], result.updated),
+      );
+    });
     return result;
   }
   return {
     read,
     merge,
-    remove: (owner: string, source: ArchiveSource) => del.run(owner, source),
+    record,
+    history: (owner: string, before: number) =>
+      db
+        .prepare(
+          "SELECT id,source,at,count,added,improved FROM uploads WHERE owner=? AND id<? ORDER BY id DESC LIMIT 25",
+        )
+        .all(owner, before),
+    detail(owner: string, id: number) {
+      const row = db
+        .prepare("SELECT items FROM uploads WHERE owner=? AND id=?")
+        .get(owner, id);
+      return row ? JSON.parse(String(row.items)) : null;
+    },
+    remove: (owner: string, source: ArchiveSource) =>
+      atomic(() => {
+        del.run(owner, source);
+        db.prepare("DELETE FROM uploads WHERE owner=? AND source=?").run(
+          owner,
+          source,
+        );
+      }),
+    check: () => db.prepare("SELECT 1 FROM sqlite_schema LIMIT 1").get(),
     close: () => db.close(),
   };
 }

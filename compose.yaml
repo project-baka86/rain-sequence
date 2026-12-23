@@ -1,0 +1,54 @@
+name: rain-sequence
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    init: true
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    volumes:
+      - ${DATA_VOLUME:-records}:/app/data
+      - backups:/app/backups
+    environment:
+      TRUST_CADDY: "1"
+      OAUTH_ORIGIN: https://${DOMAIN:?Set DOMAIN in .env}
+      LXNS_CLIENT_ID: ${LXNS_CLIENT_ID:-}
+      LXNS_CLIENT_SECRET: ${LXNS_CLIENT_SECRET:-}
+      DF_CLIENT_ID: ${DF_CLIENT_ID:-}
+      DF_CLIENT_SECRET: ${DF_CLIENT_SECRET:-}
+      LXNS_DEVELOPER_TOKEN: ${LXNS_DEVELOPER_TOKEN:-}
+      DF_DEVELOPER_TOKEN: ${DF_DEVELOPER_TOKEN:-}
+    healthcheck:
+      test: ["CMD","node","-e","fetch('http://127.0.0.1:3000/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      start_period: 10s
+      timeout: 5s
+      retries: 3
+    logging: &logs
+      driver: local
+      options: {max-size: "10m", max-file: "3"}
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      DOMAIN: ${DOMAIN:?Set DOMAIN in .env}
+      NO_PROXY: app,localhost,127.0.0.1
+      no_proxy: app,localhost,127.0.0.1
+    depends_on:
+      app:
+        condition: service_healthy
+    ports: ["80:80","443:443","443:443/udp"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+      - config:/config
+    logging: *logs
+volumes:
+  records:
+  restored:
+  backups:
+  certificates:
+  config:

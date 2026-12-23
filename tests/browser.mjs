@@ -187,6 +187,12 @@ try {
   await p.reload();
   await p.getByText("测试玩家", { exact: true }).waitFor();
   assert.equal(await p.locator(".scoreRow").count(), 2);
+  await click("成绩查询");
+  await click("上传记录");
+  await p.locator(".batchRow").first().click();
+  await p.locator(".batchRow small").first().waitFor();
+  assert.equal(await p.locator(".batchRow").count(), 2);
+  await close();
   await click("偏好设置");
   await click("账号与数据");
   const event = p.waitForEvent("download");

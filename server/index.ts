@@ -1,3 +1,4 @@
+import { batch } from "../shared/uploads.ts";
 import { registerAccounts } from "./accounts.ts";
 import { registerOAuth } from "./oauth.ts";
 import { mkdirSync } from "node:fs";
@@ -19,6 +20,7 @@ const store = openArchive(dataDir + "/profiles.sqlite");
 if (process.env.HTTPS_PROXY || process.env.https_proxy) setGlobalProxyFromEnv();
 const app = express();
 app.disable("x-powered-by");
+if (process.env.TRUST_CADDY === "1") app.set("trust proxy", 1);
 app.use(
   helmet({
     contentSecurityPolicy: production
@@ -76,6 +78,11 @@ function checkSource(s: string) {
     throw new InputError("未知的服务器。");
   return s;
 }
+app.get("/healthz", (_req, res) => {
+  store.check();
+  accounts.check();
+  res.set("Cache-Control", "no-store").json({ ok: true });
+});
 app.get("/api/config", (_req, res) =>
   res.json({
     friendCode: !!process.env.LXNS_DEVELOPER_TOKEN,
@@ -127,9 +134,18 @@ app.post(
         ? await oauthAccess(source, connectionOwner(req, res), connection)
         : req.get("x-player-token")?.trim();
       if (!token) throw new InputError("请填写上传凭据。");
-      return res.json({
-        message: await submit(source, token, scores, !!connection),
-      });
+      const user = owner(req, res);
+      const message = await submit(source, token, scores, !!connection);
+      const b = batch(source, scores);
+      try {
+        store.record(user, b);
+      } catch {
+        return res.json({
+          message: message + " 本站记录写入失败，请勿重复提交。",
+          at: b.at,
+        });
+      }
+      return res.json({ message, at: b.at });
     }
     const name = String(req.query.name || "")
       .trim()
@@ -137,10 +153,24 @@ app.post(
     const data = store.merge(owner(req, res), source, scores, name);
     res.json({
       profile: data,
+      at: data.updated,
       message: "已合并 " + scores.length + " 条成绩。",
     });
   },
 );
+app.get("/api/uploads", limit, (req, res) =>
+  res.json(
+    store.history(
+      owner(req, res),
+      Number(req.query.before) || Number.MAX_SAFE_INTEGER,
+    ),
+  ),
+);
+app.get("/api/uploads/:id", limit, (req, res) => {
+  const rows = store.detail(owner(req, res), Number(req.params.id));
+  if (!rows) throw new InputError("没有此上传记录。", 404);
+  res.json(rows);
+});
 app.get("/api/archive/:source", (req, res) => {
   const source = checkSource(String(req.params.source));
   if (source !== "local" && source !== "adx")

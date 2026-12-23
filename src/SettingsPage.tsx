@@ -1,3 +1,4 @@
+import { UploadLog } from "./History";
 import { AccountPanel } from "./Auth";
 import { useState, useEffect } from "react";
 import {
@@ -310,6 +311,7 @@ export function SettingsPage({
           {tab === "account" && (
             <>
               <AccountPanel />
+              <UploadLog />
               <div className="prefSources">
                 {sourceIds.map((s) => (
                   <button key={s} onClick={() => switchTo(s)}>

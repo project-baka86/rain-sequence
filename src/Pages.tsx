@@ -1,3 +1,5 @@
+import { Insights } from "./Insights";
+import { UploadLog } from "./History";
 import { usePrefs, portrait, scoreOrders } from "./preferences";
 import { More, useFilters } from "./Filters";
 import { useContext, useState } from "react";
@@ -439,11 +441,12 @@ function scrollTop() {
   window.scrollTo({ top: 0, behavior: reduced() ? "instant" : "smooth" });
 }
 function Best({
+  catalog,
   profile: p,
   inspect,
   initial,
   onGrid,
-}: Props & { initial: string; onGrid: (v: boolean) => void }) {
+}: Props & { catalog: Song[]; initial: string; onGrid: (v: boolean) => void }) {
   const pref = usePrefs();
   const [tab, pick] = useState(initial === "fresh" ? 1 : 0),
     grid = pref.grid;
@@ -452,6 +455,7 @@ function Best({
   return (
     <div className="best">
       <Hero p={p} onBest={(fresh) => pick(fresh ? 1 : 0)} />
+      <Insights profile={p} catalog={catalog} inspect={inspect} />
       <div className="listHeader card">
         <Segments items={["旧曲 B35", "新曲 B15"]} active={tab} select={pick} />
         <div className="bestTotal">
@@ -546,7 +550,13 @@ export function Scores({
   const { saved } = useContext(SavedContext);
   if (best)
     return (
-      <Best onGrid={onGrid} profile={p} inspect={inspect} initial={initial} />
+      <Best
+        catalog={catalog}
+        onGrid={onGrid}
+        profile={p}
+        inspect={inspect}
+        initial={initial}
+      />
     );
   const rows = tab ? p.recent : p.scores;
   const matched = new Set(q ? searchSongs(catalog, q).map((s) => s.id) : []);
@@ -584,6 +594,7 @@ export function Scores({
   };
   return (
     <section className="card listPage">
+      <UploadLog />
       <div className="listHeader">
         <Segments
           items={["全部成绩", ...(p.recent.length ? ["最近游玩"] : [])]}
