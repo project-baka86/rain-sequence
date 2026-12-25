@@ -38,7 +38,16 @@ try {
     try {
       if (file === "accounts.sqlite")
         copy.exec(
-          "DELETE FROM sessions; VACUUM; SELECT id FROM accounts LIMIT 1",
+          "DELETE FROM sessions; " +
+            ["mailcodes", "apikeys"]
+              .filter((t) =>
+                copy
+                  .prepare("SELECT name FROM sqlite_schema WHERE name=?")
+                  .get(t),
+              )
+              .map((t) => "DELETE FROM " + t + ";")
+              .join("") +
+            " VACUUM; SELECT id FROM accounts LIMIT 1",
         );
       else copy.exec("SELECT owner FROM archives LIMIT 1");
       if (copy.prepare("PRAGMA integrity_check").get().integrity_check !== "ok")

@@ -2,7 +2,9 @@ import { Insights } from "./Insights";
 import { UploadLog } from "./History";
 import { usePrefs, portrait, scoreOrders } from "./preferences";
 import { More, useFilters } from "./Filters";
-import { useContext, useState } from "react";
+import { flushSync } from "react-dom";
+import { SongLog, Reports } from "./Reports";
+import { useRef, useContext, useState } from "react";
 import {
   History,
   ArrowRight,
@@ -233,13 +235,59 @@ function ScoreRow({
   pos?: number;
 }) {
   const pref = usePrefs();
+  const { saved, toggle } = useContext(SavedContext);
+  const start = useRef<{ x: number; y: number; at: number } | null>(null),
+    skip = useRef(false);
   return (
-    <button className="scoreRow" onClick={() => inspect({ score: s })}>
+    <button
+      className="scoreRow"
+      onPointerDown={(e) => {
+        skip.current = false;
+        start.current =
+          e.pointerType === "touch"
+            ? { x: e.clientX, y: e.clientY, at: Date.now() }
+            : null;
+      }}
+      onPointerCancel={() => (start.current = null)}
+      onPointerUp={(e) => {
+        const a = start.current;
+        start.current = null;
+        if (
+          a &&
+          Math.abs(e.clientY - a.y) < 24 &&
+          (a.x - e.clientX > 58 ||
+            (Date.now() - a.at > 550 && Math.abs(e.clientX - a.x) < 12))
+        ) {
+          toggle(s.id);
+          skip.current = true;
+        }
+      }}
+      onClick={(e) => {
+        if (e.detail && skip.current) {
+          skip.current = false;
+          return;
+        }
+        const open = () => inspect({ score: s });
+        const cover = e.currentTarget.querySelector<HTMLElement>(".cover");
+        if (cover && document.startViewTransition && !reduced()) {
+          cover.style.viewTransitionName = "selected-jacket";
+          document
+            .startViewTransition(() => {
+              cover.style.viewTransitionName = "";
+              flushSync(open);
+            })
+            .finished.catch(() => {});
+        } else open();
+      }}
+    >
       <span className="track">
         {pos && <span className={"position top" + pos}>{pos}</span>}
         <Cover id={s.id} title={s.title} />
         <span className="trackText">
-          <span className="trackName">{s.title}</span>
+          <span className="trackName">
+            {saved.includes(s.id) && "★ "}
+            {s.title}
+          </span>
           <TrackMeta s={s} />
         </span>
       </span>
@@ -303,6 +351,7 @@ function Table({
   );
 }
 export function Overview({
+  catalog,
   profile: p,
   inspect,
   onAll,
@@ -310,36 +359,79 @@ export function Overview({
   onBest,
   onGrade,
 }: Props & {
+  catalog: Song[];
   onAll: () => void;
   notify: (s: string) => void;
   onBest: GoBest;
   onGrade: (g: string) => void;
 }) {
+  const [layout, arrange] = useState(
+    () => localStorage.getItem("dashboard") || "1110",
+  );
+  function flip(i: number) {
+    const next =
+      layout.slice(0, i) +
+      (layout[i] === "1" ? "0" : "1") +
+      layout.slice(i + 1);
+    arrange(next);
+    localStorage.setItem("dashboard", next);
+  }
   const recent = p.recent.length ? p.recent : p.scores;
   return (
     <>
       <Hero p={p} notify={notify} onBest={onBest} />
-      <div className="dashboard">
-        <section className="card scoreCard">
-          <div className="cardTitle">
-            <h2>
-              <History />
-              {p.recent.length
-                ? "最近游玩"
-                : p.scores.some((s) => s.time)
-                  ? "最近成绩"
-                  : "最佳成绩"}
-            </h2>
-            <button className="textButton" onClick={onAll}>
-              查看全部
-              <ArrowRight size={17} />
+      <div className="reportTools">
+        <Reports p={p} catalog={catalog} />
+        <details className="plus">
+          <summary>首页布局</summary>
+          {["最近成绩", "趋势图", "评级分布", "分布优先"].map((v, i) => (
+            <button
+              key={v}
+              aria-pressed={layout[i] === "1"}
+              onClick={() => flip(i)}
+            >
+              {v}
             </button>
-          </div>
-          <Table rows={recent.slice(0, 7)} inspect={inspect} />
-        </section>
+          ))}
+        </details>
+      </div>
+      <div
+        className="dashboard"
+        style={
+          layout.slice(1, 3) === "00" || layout[0] === "0"
+            ? { gridTemplateColumns: "1fr" }
+            : {}
+        }
+      >
+        {layout[0] === "1" && (
+          <>
+            <section className="card scoreCard">
+              <div className="cardTitle">
+                <h2>
+                  <History />
+                  {p.recent.length
+                    ? "最近游玩"
+                    : p.scores.some((s) => s.time)
+                      ? "最近成绩"
+                      : "最佳成绩"}
+                </h2>
+                <button className="textButton" onClick={onAll}>
+                  查看全部
+                  <ArrowRight size={17} />
+                </button>
+              </div>
+              <Table rows={recent.slice(0, 7)} inspect={inspect} />
+            </section>
+          </>
+        )}
         <aside>
-          <Trend profile={p} />
-          <Distribution profile={p} onGrade={onGrade} />
+          {layout[2] === "1" && layout[3] === "1" && (
+            <Distribution profile={p} onGrade={onGrade} />
+          )}
+          {layout[1] === "1" && <Trend profile={p} />}
+          {layout[2] === "1" && layout[3] === "0" && (
+            <Distribution profile={p} onGrade={onGrade} />
+          )}
         </aside>
       </div>
     </>
@@ -450,6 +542,8 @@ function Best({
   const pref = usePrefs();
   const [tab, pick] = useState(initial === "fresh" ? 1 : 0),
     grid = pref.grid;
+  const [zoom, setZoom] = useState(1),
+    pinch = useRef({ base: 1, distance: 0 });
   const list = tab ? p.fresh : p.old;
   const total = tab ? p.newTotal : p.oldTotal;
   return (
@@ -488,31 +582,68 @@ function Best({
           暂无{tab ? "新曲" : "旧曲"}上榜成绩
         </div>
       ) : grid ? (
-        <div className="bestGrid" key={tab}>
-          {list.map((s, i) => (
-            <button
-              className="bestItem card"
-              key={scoreKey(s)}
-              style={{ animationDelay: Math.min(i, 11) * 24 + "ms" }}
-              onClick={() => inspect({ score: s })}
-            >
-              <span className="bMain">
-                <Cover id={s.id} title={s.title} />
-                <span className="trackText">
-                  <small>#{String(i + 1).padStart(2, "0")}</small>
-                  <b className="trackName">{s.title}</b>
-                  <TrackMeta s={s} />
+        <div style={{ overflowX: "auto" }}>
+          <div
+            className="bestGrid"
+            key={tab}
+            style={{ width: zoom * 100 + "%", touchAction: "pan-x pan-y" }}
+            onTouchStart={(e) => {
+              if (e.touches.length === 2) {
+                const [a, b] = Array.from(e.touches);
+                pinch.current = {
+                  base: zoom,
+                  distance: Math.hypot(
+                    a.clientX - b.clientX,
+                    a.clientY - b.clientY,
+                  ),
+                };
+              }
+            }}
+            onTouchMove={(e) => {
+              if (e.touches.length === 2 && pinch.current.distance) {
+                const [a, b] = Array.from(e.touches);
+                setZoom(
+                  Math.max(
+                    1,
+                    Math.min(
+                      2,
+                      (pinch.current.base *
+                        Math.hypot(
+                          a.clientX - b.clientX,
+                          a.clientY - b.clientY,
+                        )) /
+                        pinch.current.distance,
+                    ),
+                  ),
+                );
+              }
+            }}
+          >
+            {list.map((s, i) => (
+              <button
+                className="bestItem card"
+                key={scoreKey(s)}
+                style={{ animationDelay: Math.min(i, 11) * 24 + "ms" }}
+                onClick={() => inspect({ score: s })}
+              >
+                <span className="bMain">
+                  <Cover id={s.id} title={s.title} />
+                  <span className="trackText">
+                    <small>#{String(i + 1).padStart(2, "0")}</small>
+                    <b className="trackName">{s.title}</b>
+                    <TrackMeta s={s} />
+                  </span>
                 </span>
-              </span>
-              <span className="bStats">
-                <Grade value={s.achievement} />
-                <b>{s.achievement.toFixed(pref.digits)}%</b>
-                <strong>
-                  {s.ra} <small>RA</small>
-                </strong>
-              </span>
-            </button>
-          ))}
+                <span className="bStats">
+                  <Grade value={s.achievement} />
+                  <b>{s.achievement.toFixed(pref.digits)}%</b>
+                  <strong>
+                    {s.ra} <small>RA</small>
+                  </strong>
+                </span>
+              </button>
+            ))}
+          </div>
         </div>
       ) : (
         <div className="card">
@@ -1096,6 +1227,7 @@ export function Detail({
             </div>
           ) : null,
         )}
+      {active && <SongLog key={scoreKey(active)} chart={active} />}
       {active && canPlay(active) && <Breakdown chart={active} />}
       {song?.aliases?.length ? (
         <p>别名　{song.aliases.slice(0, 8).join("、")}</p>

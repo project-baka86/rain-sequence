@@ -185,5 +185,20 @@ const songs = [...library.values()].filter(
   (s) => s.difficulties.dx.length || s.difficulties.standard.length,
 );
 if (songs.length < 1500) throw Error("曲库不完整");
+const active = new Set<string>();
+for (const r of lx.songs)
+  for (const t of ["standard", "dx"])
+    for (const d of r.difficulties[t])
+      active.add([r.id, t, d.difficulty].join("/"));
+if (active.size < 4000) throw Error("落雪在库列表不完整");
+const inactive = songs.flatMap((s) =>
+  (["standard", "dx"] as const).flatMap((t) =>
+    s.difficulties[t]
+      .filter((d) => d.native)
+      .map((d) => [s.id, t, d.difficulty].join("/"))
+      .filter((k) => !active.has(k)),
+  ),
+);
+writeFileSync("src/inactive.json", JSON.stringify(inactive));
 writeFileSync("server/songs.json", JSON.stringify(songs));
 console.log({ native, total: songs.length, temporary: temporary.size });

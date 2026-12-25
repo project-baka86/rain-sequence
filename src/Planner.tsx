@@ -1,0 +1,166 @@
+import { useState, useMemo } from "react";
+import { scoreKey, grade, type Profile, type Song } from "../shared/model";
+import { suggestions } from "../shared/insights";
+import {
+  tendency,
+  simulate,
+  type AxisData,
+  type Plan,
+} from "../shared/planner";
+import { Radar } from "./Analysis";
+import stats from "./axes.json";
+import fit from "./fit.json";
+import { type Inspect } from "./ui";
+const data = stats as unknown as AxisData;
+export function Strength({ p }: { p: Profile }) {
+  const { axes, n } = tendency(p, data);
+  const sorted = [...axes].sort((a, b) => b.score - a.score);
+  return (
+    <section className="plus">
+      <h3>六维倾向 · {n} 张匹配</h3>
+      {n >= 35 ? (
+        <>
+          <Radar axes={axes} />
+          <p>
+            相对优势 · {sorted[0].label}　练习方向 · {sorted.at(-1)?.label}
+          </p>
+        </>
+      ) : (
+        <p>
+          至少需要 35 张带有效投票、同 Rating
+          分段统计的高难谱面。请尽量导入完整成绩。
+        </p>
+      )}
+      <p>
+        基于 CRITLOG 公开统计的本站估算。50
+        为自身中性基线，数值表示达成率相对同段中位数的偏差与谱面配置的关联，不是全服百分位。
+      </p>
+    </section>
+  );
+}
+export function Planner({
+  p,
+  catalog,
+  inspect,
+}: {
+  p: Profile;
+  catalog: Song[];
+  inspect: Inspect;
+}) {
+  const base = simulate(p, []);
+  const [target, goal] = useState(Math.ceil((base + 1) / 100) * 100),
+    [plan, edit] = useState<Plan[]>([]),
+    [q, search] = useState("");
+  const choices = useMemo(() => {
+    const { n, axes } = tendency(p, data);
+    const values = fit.values as Record<string, (number | null)[]>;
+    return suggestions(p, catalog)
+      .map((x) => {
+        const d =
+          values[x.s.id + (x.s.type === "dx" ? 10000 : 0)]?.[x.s.index] ||
+          x.s.ds;
+        const traits = data[scoreKey(x.s)]?.[0];
+        const challenge =
+          n >= 35 && traits
+            ? traits.reduce(
+                (sum, v, i) => sum + ((v - 1) * (50 - axes[i].score)) / 100,
+                0,
+              )
+            : 0;
+        return {
+          ...x,
+          cost:
+            ((x.gap + 0.08) * Math.max(0.5, 1 + d - x.s.ds + challenge)) /
+            Math.sqrt(x.gain),
+        };
+      })
+      .sort((a, b) => a.cost - b.cost);
+  }, [p, catalog]);
+  const total = simulate(p, plan);
+  function auto() {
+    const picked: Plan[] = [];
+    let score = base;
+    for (const c of choices) {
+      if (score >= target) break;
+      const next = simulate(p, [...picked, c]);
+      if (next > score) {
+        picked.push(c);
+        score = next;
+      }
+    }
+    edit(picked);
+  }
+  return (
+    <div className="plus">
+      <h3>
+        模拟 B50　{base} → {total}　+{total - base}
+      </h3>
+      <label>
+        目标 Rating
+        <input
+          aria-label="目标 Rating"
+          type="number"
+          min={base}
+          value={target}
+          onChange={(e) => goal(+e.target.value)}
+        />
+      </label>
+      <button onClick={auto}>规划路线</button>
+      <button onClick={() => edit([])}>清空模拟</button>
+      <p>
+        {plan.length} 张 ·{" "}
+        {total >= target
+          ? "已达到模拟目标"
+          : "还差 " + (target - total) + " RA"}
+        。根据达成率差、拟合难度和可用的六轴倾向排序，逐次重算两组榜单。候选不足时可能达不到目标。
+      </p>
+      {plan.map((x, i) => (
+        <section key={scoreKey(x.s)}>
+          <button onClick={() => inspect({ score: x.s })}>
+            {x.s.title} · {x.fresh ? "B15" : "B35"}
+          </button>
+          <button onClick={() => edit(plan.filter((y) => x !== y))}>
+            移除
+          </button>
+          <p>
+            {x.s.achievement.toFixed(4)}% → {x.target.toFixed(4)}% ·{" "}
+            {grade(x.target)}
+          </p>
+          <input
+            type="range"
+            aria-label={x.s.title + " 模拟达成率"}
+            min={x.s.achievement}
+            max={100.5}
+            step="0.0001"
+            value={x.target}
+            onChange={(e) =>
+              edit(
+                plan.map((y, j) =>
+                  i === j ? { ...x, target: +e.target.value } : y,
+                ),
+              )
+            }
+          />
+        </section>
+      ))}
+      <input
+        placeholder="搜索推分候选"
+        value={q}
+        onChange={(e) => search(e.target.value)}
+      />
+      {choices
+        .filter(
+          (x) =>
+            x.s.title.toLowerCase().includes(q.toLowerCase()) &&
+            !plan.some((y) => scoreKey(x.s) === scoreKey(y.s)),
+        )
+        .slice(0, 12)
+        .map((x) => (
+          <button key={scoreKey(x.s)} onClick={() => edit([...plan, x])}>
+            {x.s.title} · {x.s.ds} → {grade(x.target)}　+
+            {simulate(p, [...plan, x]) - total}
+          </button>
+        ))}
+    </div>
+  );
+}

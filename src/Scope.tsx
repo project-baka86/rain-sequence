@@ -84,9 +84,11 @@ export default function Scope({
   file,
   diff,
   expandControl,
+  jump,
 }: {
   file: number;
   expandControl: React.ReactNode;
+  jump?: { beat: number };
   diff: number;
 }) {
   const [track, set] = useState<Track>(),
@@ -137,16 +139,25 @@ export default function Scope({
         )}
       </div>
     );
-  return <Deck expandControl={expandControl} track={track} id={file % 10000} />;
+  return (
+    <Deck
+      jump={jump}
+      expandControl={expandControl}
+      track={track}
+      id={file % 10000}
+    />
+  );
 }
 function Deck({
   track,
   id,
   expandControl,
+  jump,
 }: {
   track: Track;
   id: number;
   expandControl: React.ReactNode;
+  jump?: { beat: number };
 }) {
   const pref = usePrefs();
   const [mirror, flip] = useState<Mirror>(pref.mirror as Mirror),
@@ -160,6 +171,37 @@ function Deck({
     [speed, flow] = useState(pref.speed),
     [rate, pace] = useState(pref.rate);
   const now = useRef(0);
+  const [a, start] = useState(0),
+    [b, end] = useState(track.duration),
+    [looping, repeat] = useState(false),
+    [measure, bar] = useState(1);
+  const key = "practice:" + id + ":" + track.chart.difficulty;
+  type Mark = { a: number; b: number; note: string };
+  const [marks, save] = useState<Mark[]>(() => {
+    try {
+      return JSON.parse(localStorage.getItem(key) || "[]");
+    } catch {
+      return [];
+    }
+  });
+  function update(v: Mark[]) {
+    localStorage.setItem(key, JSON.stringify(v));
+    save(v);
+  }
+  function segment(from: number, to: number) {
+    const x = Math.max(0, Math.min(track.duration - 0.2, from));
+    start(x);
+    end(Math.min(track.duration, Math.max(x + 0.2, to)));
+    repeat(true);
+    seek(x);
+  }
+  useEffect(() => {
+    if (jump && Number.isFinite(jump.beat)) {
+      const at = track.secondsAt(jump.beat);
+      segment(at - 2, at + 5);
+      run(false);
+    }
+  }, [jump]);
   function seek(v: number) {
     const n = Math.min(track.duration, Math.max(0, v));
     now.current = n;
@@ -186,6 +228,11 @@ function Deck({
           ? sound.currentTime
           : now.current + ((t - last) * rate) / 1000;
       last = t;
+      if (looping && n >= b) {
+        seek(a);
+        frame = requestAnimationFrame(loop);
+        return;
+      }
       now.current = Math.min(track.duration, n);
       stamp(now.current);
       if (n >= track.duration) run(false);
@@ -197,7 +244,7 @@ function Deck({
       cancelAnimationFrame(frame);
       sound.pause();
     };
-  }, [playing, failed, rate, track]);
+  }, [playing, failed, rate, track, looping, a, b]);
   const high = Math.max(...track.density);
   return (
     <>
@@ -335,6 +382,103 @@ function Deck({
             打击特效
           </button>
           {expandControl}
+        </div>
+        <div className="plus drills">
+          <details open={!!jump || undefined}>
+            <summary>
+              分段练习 · {seconds(a)} – {seconds(b)} {looping ? "循环中" : ""}
+            </summary>
+            <button
+              onClick={() => {
+                run(false);
+                seek(time - 1 / 60);
+              }}
+            >
+              −1 帧
+            </button>
+            <button
+              onClick={() => {
+                run(false);
+                seek(time + 1 / 60);
+              }}
+            >
+              +1 帧
+            </button>
+            <button
+              onClick={() => {
+                if (time < b - 0.1) start(time);
+              }}
+            >
+              设为 A
+            </button>
+            <button
+              onClick={() => {
+                if (time > a + 0.1) end(time);
+              }}
+            >
+              设为 B
+            </button>
+            <button
+              aria-pressed={looping}
+              onClick={() => {
+                if (!looping) seek(a);
+                repeat(!looping);
+              }}
+            >
+              AB 循环
+            </button>
+            <button
+              onClick={() => {
+                const peak =
+                  (track.density.indexOf(high) * track.duration) / 100;
+                segment(peak - 3, peak + 5);
+              }}
+            >
+              循环最密段
+            </button>
+            <div>
+              <input
+                aria-label="目标小节"
+                style={{ width: 90 }}
+                type="number"
+                min="1"
+                max={track.chart.measures}
+                value={measure}
+                onChange={(e) => bar(+e.target.value)}
+              />
+              <button
+                onClick={() => {
+                  repeat(false);
+                  seek(track.secondsAt(Math.max(1, measure) * 4));
+                }}
+              >
+                跳至小节
+              </button>
+              <button
+                onClick={() => {
+                  const note = prompt(
+                    "输入左右手分工或练习备注",
+                    "左手 / 右手",
+                  );
+                  if (note !== null)
+                    update([...marks, { a, b, note: note.slice(0, 120) }]);
+                }}
+              >
+                收藏区间
+              </button>
+            </div>
+            {marks.map((m, i) => (
+              <div key={i}>
+                <button onClick={() => segment(m.a, m.b)}>
+                  {seconds(m.a)}–{seconds(m.b)} · {m.note}
+                </button>
+                <button onClick={() => update(marks.filter((_, j) => i !== j))}>
+                  移除
+                </button>
+              </div>
+            ))}
+            <p>逐帧步进为 1/60 秒。难点定位按谱面节拍预留约 2 秒起手时间。</p>
+          </details>
         </div>
       </div>
     </>

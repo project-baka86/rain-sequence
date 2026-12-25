@@ -84,6 +84,18 @@ try {
   await click("暂停");
   await click("回到开头");
   assert.equal(await p.locator(".scrub input").inputValue(), "0");
+  await p.locator(".drills summary").click();
+  await click("+1 帧");
+  assert.ok(Number(await p.locator(".scrub input").inputValue()) > 0);
+  await click("循环最密段");
+  assert.equal(
+    await p
+      .getByRole("button", { name: "AB 循环" })
+      .getAttribute("aria-pressed"),
+    "true",
+  );
+  await click("AB 循环");
+  await p.locator(".drills summary").click();
   console.log("Chart timing, playback and controls OK");
   await click("大屏模式");
   await wait(".theater");

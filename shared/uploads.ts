@@ -4,6 +4,7 @@ export function batch(
   rows: Score[],
   before?: Score[],
   at = new Date().toISOString(),
+  delta: number | null = null,
 ) {
   const previous = new Map(before?.map((s) => [scoreKey(s), s.achievement]));
   const items = rows.map((s) => ({
@@ -12,6 +13,7 @@ export function batch(
   }));
   return {
     source,
+    delta,
     at,
     count: items.length,
     added: before ? items.filter((s) => s.previous === undefined).length : null,

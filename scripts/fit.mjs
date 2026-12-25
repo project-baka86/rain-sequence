@@ -1,3 +1,5 @@
+import { setGlobalProxyFromEnv } from "node:http";
+if (process.env.HTTPS_PROXY) setGlobalProxyFromEnv();
 import { readFileSync, writeFileSync } from "node:fs";
 const input = process.argv[2];
 const stats = input

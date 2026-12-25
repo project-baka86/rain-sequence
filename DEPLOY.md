@@ -24,7 +24,7 @@ docker compose logs --tail=50 app caddy
 curl -fsS https://mai.yourdomain.com/healthz
 ```
 
-预期返回 `{"ok":true}`。用浏览器检查 /#register、/#login、/#scores、/#best 和 /#settings。先用测试账号把 public/example.json 上传到本地档案，检查上传记录、导出以及重新登录。站内暂未提供密码重置或邮箱验证，正式开放注册前建议在入口加注册频率和请求体限制，监控磁盘容量。
+预期返回 `{"ok":true}`。用浏览器检查 /#register、/#login、/#scores、/#best 和 /#settings。先用测试账号把 public/example.json 上传到本地档案，检查上传记录、导出以及重新登录。邮箱验证与密码重置需单独配置，正式开放注册前建议在入口加注册频率和请求体限制，监控磁盘容量。
 
 落雪、水鱼需分别登记回调 https://你的域名/api/oauth/lxns/callback 与 https://你的域名/api/oauth/df/callback，再配置客户端 ID 和密钥，详见 DEVELOPER.md 第 9 节。重启会清除内存中的第三方连接。
 
@@ -60,3 +60,42 @@ DATA_VOLUME=restored docker compose run --rm --no-deps app node server/backup.mj
 - 构建阶段需能访问 Docker Hub 和 npm。企业代理环境使用受信任的 CA，不要关闭 TLS 校验。
 - 启动异常先看 docker compose ps 和 docker compose logs --tail=100。监控磁盘剩余空间、备份状态和 /healthz。健康检查失败仅标记 unhealthy，进程退出由重启策略处理。
 - 当前静态 Pages 版本没有后端服务。部署完整站点请使用仓库根目录的 Compose 配置。
+
+## 5. 可选配置与权限
+
+下列设置在 .env 中填写，修改后执行 `docker compose up -d --wait` 重建容器。留空即可使用基础账号和成绩功能。
+
+| 参数 | 用途 |
+| --- | --- |
+| ADMIN_ACCOUNT_ID | 先注册自己的账号，在「设置 → 账号与数据 → 账号安全」复制内部 ID。只授予该 ID 管理权。重新登录后进入管理后台，可搜索、封禁、暂停注册、发布公告和查看运行信息。管理员注销前先移交权限。 |
+| RESEND_API_KEY、MAIL_FROM | 同时配置 Resend 密钥和通过验证的发信地址。上线前向自己的测试邮箱验证绑定、修改与重置。验证码十分钟有效。未绑定邮箱的账号不能通过邮箱找回。 |
+| TURNSTILE_SITE_KEY、TURNSTILE_SECRET | 在 Cloudflare Turnstile 注册实际域名并同时填写两个值。只配置一个会导致注册失败。 |
+| UPLOAD_HISTORY_LIMIT | 每个账号或访客保留的上传批次上限，正整数。留空不限。达到上限会拒绝后续确认上传，导出并删除旧批次后可继续。无自动清理。 |
+
+邮件服务与人机验证启用后涉及第三方数据处理。请按实际运营主体补充隐私联系方式、保留期、备份位置及申诉方式。站内注销只清除活动库中的对应数据。异地备份也应配置到期清理。账号设备、成绩和令牌请勿写入访问日志。第三方 OAuth 授权需在提供方单独撤销。
+
+## 6. 运维与自动化
+
+服务器运行源码构建时，可安装 Node 24.5+，在项目根目录执行以下命令。定时任务有独立的环境变量，不能假定自动读取 .env。
+
+- `node scripts/health.mjs https://你的域名` 检查健康接口、资源文件、RainCore 目录和一张落雪曲绘。任一失败退出码非零。该检查只做抽样。
+- `sh scripts/refresh.sh` 在临时目录生成曲库、在库过滤表、预览索引和水鱼拟合统计，全部下载成功后才更新对应文件。默认不发布。设置 DEPLOY_REFRESH=1 可接着运行部署脚本。UPDATE_AXES=1 另需 Python 3 和 curl，会读取较多 CRITLOG 公开页面，请低频使用并遵守来源条款。更新会修改工作树，升级前保留本地改动。
+- `sh scripts/remote-backup.sh` 需要 age、scp、已核验的 SSH 主机指纹及非交互 SSH 认证。设置 AGE_RECIPIENT 为 age 公钥，BACKUP_REMOTE 为 user@host:/path/。保管好离线私钥。远端只接收密文。恢复时先用 age -d -i 解密，解包至隔离目录，核对快照目录名，再复制进 backups 卷按第 3 节恢复。建议用本任务替代每日普通备份，避免重复。
+- 定时任务可用 cron 配置，例如以下示例。按实际路径设置 PATH、公钥和目标，并将任务失败输出接入自己的告警渠道。
+
+```cron
+15 3 * * * cd /opt/rain-sequence && sh scripts/remote-backup.sh
+30 4 * * 0 cd /opt/rain-sequence && DEPLOY_REFRESH=1 sh scripts/refresh.sh
+*/30 * * * * cd /opt/rain-sequence && node scripts/health.mjs https://mai.example.com
+```
+
+## 7. 镜像发布与回滚
+
+GitHub Actions 的 image.yml 在 main 推送时构建并测试。仓库变量 PUBLISH_IMAGE 设为 true 后才发布到 GHCR，标签为完整提交 SHA。保持包为私有，并核对 GitHub Actions 权限。部署机用可读取包的凭据完成 docker login ghcr.io，先同步同一版本的 Compose 配置与脚本。
+
+```sh
+sh scripts/release.sh "$(git rev-parse HEAD)"
+sh scripts/release.sh rollback
+```
+
+第二条仅在需要回滚时运行。脚本依赖 flock，首次安装请先按第 1 节完成 Caddy 部署。升级时先备份，把旧镜像标记为 previous，再等待健康检查。启动失败时尝试启动旧镜像。回滚只切换镜像，涉及不兼容的数据库迁移时还需恢复对应备份。源码构建与镜像更新选择一种，避免定时任务互相覆盖。

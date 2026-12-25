@@ -20,6 +20,48 @@ import { SavedContext } from "./discovery";
 import { Cover, type Inspect } from "./ui";
 import data from "./fit.json";
 import "./insights.css";
+import { Planner, Strength } from "./Planner";
+import { ExportBest } from "./Reports";
+import exclusions from "./inactive.json";
+const inactive = new Set<string>(exclusions);
+const sd = [
+  "maimai",
+  "maimai PLUS",
+  "GreeN",
+  "GreeN PLUS",
+  "ORANGE",
+  "ORANGE PLUS",
+  "PiNK",
+  "PiNK PLUS",
+  "MURASAKi",
+  "MURASAKi PLUS",
+  "MiLK",
+  "MiLK PLUS",
+  "FiNALE",
+];
+const groups: Record<string, string[]> = {
+  真: sd.slice(0, 2),
+  舞: sd,
+  ...Object.fromEntries(
+    [..."超檄橙晓桃樱紫堇白雪辉"].map((key, i) => [key, [sd[i + 2]]]),
+  ),
+  ...Object.fromEntries(
+    [
+      "maimaiでらっくす",
+      "Splash",
+      "UNiVERSE",
+      "FESTiVAL",
+      "BUDDiES",
+      "CiRCLE",
+    ].map((v, i) => [
+      ["熊华", "爽煌", "宙星", "祭祝", "双宴", "丸廻"][i],
+      [v, v + " PLUS"],
+    ]),
+  ),
+  镜: ["PRiSM"],
+  彩: ["PRiSM PLUS"],
+  魔: ["MAGiCAL"],
+};
 const tabs = [
   "底力分析",
   "含金量",
@@ -28,6 +70,8 @@ const tabs = [
   "等级完成表",
   "牌子进度",
   "练习清单",
+  "推分模拟",
+  "分享成绩",
 ];
 const icons = [
   ChartNoAxesCombined,
@@ -37,6 +81,8 @@ const icons = [
   Layers,
   Medal,
   Heart,
+  TrendingUp,
+  Medal,
 ];
 const types = ["standard", "dx"] as const;
 const charts = (song: Song) =>
@@ -62,6 +108,7 @@ export function Insights({
     [limit, more] = useState(10),
     [level, setLevel] = useState("14"),
     [goal, setGoal] = useState("SSS"),
+    [cn, regional] = useState(false),
     [version, choose] = useState("FESTiVAL"),
     [plate, rule] = useState("极"),
     [missing, only] = useState(false);
@@ -108,11 +155,14 @@ export function Insights({
         </>
       );
     }
+    if (tab === 7) return <Planner p={p} catalog={catalog} inspect={inspect} />;
+    if (tab === 8) return <ExportBest p={p} />;
     if (tab === 0) {
       const bands = strength(p.scores),
         base = bands.find((b) => b.n >= 5 && b.median >= 100);
       return (
         <>
+          <Strength p={p} />
           <h3>
             稳定 SSS 参考段　
             {base
@@ -208,17 +258,22 @@ export function Insights({
       );
     const isPlate = tab === 5;
     const all = catalog.filter((s) => s.id < 100000).flatMap(charts);
-    const choices = [
-      ...new Set(
-        all.flatMap(({ c }) => (isPlate ? (c.jp ? [c.jp] : []) : [c.level])),
-      ),
-    ].sort((a, b) =>
-      isPlate
-        ? a.localeCompare(b)
-        : parseInt(b) - parseInt(a) || b.length - a.length,
-    );
+    const choices =
+      isPlate && cn
+        ? Object.keys(groups)
+        : [
+            ...new Set(
+              all.flatMap(({ c }) =>
+                isPlate ? (c.jp ? [c.jp] : []) : [c.level],
+              ),
+            ),
+          ].sort((a, b) =>
+            isPlate
+              ? a.localeCompare(b)
+              : parseInt(b) - parseInt(a) || b.length - a.length,
+          );
     const targets = isPlate
-      ? ["极", "将", "神", "舞舞"]
+      ? ["极", "将", "神", "舞舞", ...(cn && version === "舞" ? ["霸"] : [])]
       : ["S", "SS", "SSS", "SSS+", "FC", "AP", "FDX"];
     const target = isPlate ? plate : goal;
     const threshold: Record<string, number> = {
@@ -227,11 +282,19 @@ export function Insights({
       SSS: 100,
       "SSS+": 100.5,
       将: 100,
+      霸: 80,
     };
     const records = new Map(p.scores.map((s) => [scoreKey(s), s]));
     const items = all
-      .filter(({ c, index }) =>
-        isPlate ? c.jp === version && index < 4 : c.level === level,
+      .filter(({ c, index, id, type }) =>
+        isPlate
+          ? cn
+            ? !!c.native &&
+              !inactive.has(scoreKey({ id, index, type })) &&
+              groups[version]?.includes(c.jp || "") &&
+              (version === "舞" || index < 4)
+            : c.jp === version && index < 4
+          : c.level === level,
       )
       .map((x) => {
         const s = records.get(scoreKey(x));
@@ -253,11 +316,27 @@ export function Insights({
     const done = items.filter((x) => x.ok).length;
     return (
       <>
+        {isPlate && (
+          <div className="plus">
+            <button
+              aria-pressed={cn}
+              onClick={() => {
+                regional(!cn);
+                choose(cn ? "FESTiVAL" : "真");
+                rule("极");
+                more(10);
+              }}
+            >
+              {cn ? "国服合并版本" : "按日版收录"} · 切换
+            </button>
+          </div>
+        )}
         <div className="goalBar">
           <select
             aria-label={isPlate ? "收录版本" : "目标等级"}
             value={isPlate ? version : level}
             onChange={(e) => {
+              if (plate === "霸") rule("极");
               (isPlate ? choose : setLevel)(e.target.value);
               more(10);
             }}
@@ -294,7 +373,9 @@ export function Insights({
         <progress value={done} max={items.length || 1} />
         <p>
           {isPlate
-            ? "按日版收录版本估算 Basic 至 Master。极 FC、将 SSS、神 AP、舞舞 FDX，含更高标记。特殊牌及删曲例外未校正。"
+            ? cn
+              ? "按落雪在库谱面与国服合并版本估算，舞含白谱，霸按 80%。删曲与特殊例外请以机台为准。"
+              : "按日版收录版本估算 Basic 至 Master。极 FC、将 SSS、神 AP、舞舞 FDX，含更高标记。特殊牌及删曲例外未校正。"
             : ""}
           无记录的谱面标为未知。
         </p>

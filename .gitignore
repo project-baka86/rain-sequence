@@ -9,3 +9,4 @@ dist-preview/
 !.env.example
 *.sqlite*
 .wrangler/
+.release.lock

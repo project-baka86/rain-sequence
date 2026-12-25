@@ -12,9 +12,16 @@ export function openArchive(path: string) {
   db.exec(
     "CREATE TABLE IF NOT EXISTS uploads(id INTEGER PRIMARY KEY AUTOINCREMENT,owner TEXT NOT NULL,source TEXT NOT NULL,at TEXT NOT NULL,count INTEGER,added INTEGER,improved INTEGER,items TEXT NOT NULL); CREATE INDEX IF NOT EXISTS by_owner ON uploads(owner,id)",
   );
+  if (
+    !db
+      .prepare("PRAGMA table_info(uploads)")
+      .all()
+      .some((x) => x.name === "delta")
+  )
+    db.exec("ALTER TABLE uploads ADD COLUMN delta INTEGER");
   function record(owner: string, b: Batch) {
     db.prepare(
-      "INSERT INTO uploads(owner,source,at,count,added,improved,items) VALUES(?,?,?,?,?,?,?)",
+      "INSERT INTO uploads(owner,source,at,count,added,improved,items,delta) VALUES(?,?,?,?,?,?,?,?)",
     ).run(
       owner,
       b.source,
@@ -23,6 +30,7 @@ export function openArchive(path: string) {
       b.added,
       b.improved,
       JSON.stringify(b.items),
+      b.delta,
     );
   }
   function atomic(fn: () => void) {
@@ -56,7 +64,13 @@ export function openArchive(path: string) {
       put.run(owner, source, JSON.stringify(result));
       record(
         owner,
-        batch(source, rows, previous?.scores ?? [], result.updated),
+        batch(
+          source,
+          rows,
+          previous?.scores ?? [],
+          result.updated,
+          result.rating - (previous?.rating || 0),
+        ),
       );
     });
     return result;
@@ -65,10 +79,22 @@ export function openArchive(path: string) {
     read,
     merge,
     record,
+    usage: (owner: string) =>
+      db
+        .prepare(
+          "SELECT count(*) AS batches,coalesce(sum(length(cast(items as blob))),0) AS bytes FROM uploads WHERE owner=?",
+        )
+        .get(owner)!,
+    changes: (owner: string, source: string, from: string, to: string) =>
+      db
+        .prepare(
+          "SELECT sum(delta) AS gain,sum(improved) AS improved,sum(added) AS added,count(*) AS batches FROM uploads WHERE owner=? AND source=? AND at>=? AND at<? AND delta IS NOT NULL",
+        )
+        .get(owner, source, from, to),
     history: (owner: string, before: number) =>
       db
         .prepare(
-          "SELECT id,source,at,count,added,improved FROM uploads WHERE owner=? AND id<? ORDER BY id DESC LIMIT 25",
+          "SELECT id,source,at,count,added,improved,delta FROM uploads WHERE owner=? AND id<? ORDER BY id DESC LIMIT 25",
         )
         .all(owner, before),
     detail(owner: string, id: number) {
@@ -84,6 +110,19 @@ export function openArchive(path: string) {
           owner,
           source,
         );
+      }),
+    track: (owner: string, id: number, type: string, index: number) =>
+      db
+        .prepare(
+          `SELECT u.source,u.at,json_extract(j.value,'$.time') AS time,json_extract(j.value,'$.achievement') AS achievement FROM (SELECT source,at,items,id FROM uploads WHERE owner=? ORDER BY id DESC LIMIT 100) u,json_each(u.items) j WHERE json_extract(j.value,'$.id')=? AND json_extract(j.value,'$.type')=? AND json_extract(j.value,'$.index')=? ORDER BY u.id DESC`,
+        )
+        .all(owner, id, type, index),
+    dropBatch: (owner: string, id: number) =>
+      db.prepare("DELETE FROM uploads WHERE owner=? AND id=?").run(owner, id),
+    purge: (owner: string) =>
+      atomic(() => {
+        db.prepare("DELETE FROM archives WHERE owner=?").run(owner);
+        db.prepare("DELETE FROM uploads WHERE owner=?").run(owner);
       }),
     check: () => db.prepare("SELECT 1 FROM sqlite_schema LIMIT 1").get(),
     close: () => db.close(),

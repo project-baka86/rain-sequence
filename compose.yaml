@@ -2,6 +2,7 @@ name: rain-sequence
 services:
   app:
     build: .
+    image: ${MAI_IMAGE:-rain-sequence-app:latest}
     restart: unless-stopped
     init: true
     read_only: true
@@ -13,6 +14,12 @@ services:
       - ${DATA_VOLUME:-records}:/app/data
       - backups:/app/backups
     environment:
+      ADMIN_ACCOUNT_ID: ${ADMIN_ACCOUNT_ID:-}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+      TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:-}
+      TURNSTILE_SECRET: ${TURNSTILE_SECRET:-}
+      UPLOAD_HISTORY_LIMIT: ${UPLOAD_HISTORY_LIMIT:-}
       TRUST_CADDY: "1"
       OAUTH_ORIGIN: https://${DOMAIN:?Set DOMAIN in .env}
       LXNS_CLIENT_ID: ${LXNS_CLIENT_ID:-}

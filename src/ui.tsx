@@ -340,7 +340,7 @@ const inlineImages = import.meta.glob<string>("./inline/*.webp", {
   query: "?inline",
   import: "default",
 });
-const inlineImage = (name: string | number) =>
+export const inlineImage = (name: string | number) =>
   inlineImages["./inline/" + name + ".webp"];
 declare const __JACKETS__: number[];
 const cached = new Set(__JACKETS__);
@@ -368,6 +368,27 @@ export function Cover({ id, title }: { id: number; title: string }) {
           loading="lazy"
           decoding="async"
           referrerPolicy="no-referrer"
+          onLoad={(e) => {
+            const img = e.currentTarget,
+              el = img.closest<HTMLElement>(".detailTop,.deckSong");
+            if (!el) return;
+            try {
+              const c = document.createElement("canvas");
+              c.width = c.height = 1;
+              const ctx = c.getContext("2d")!;
+              ctx.drawImage(img, 0, 0, 1, 1);
+              const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data;
+              el.style.setProperty(
+                "--jacket",
+                "rgb(" + r + "," + g + "," + b + ")",
+              );
+            } catch {
+              el.style.setProperty(
+                "--jacket",
+                "hsl(" + ((id * 83) % 360) + " 60% 55%)",
+              );
+            }
+          }}
           onError={failed === id ? undefined : () => set(id)}
         />
       )}

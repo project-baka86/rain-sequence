@@ -1,4 +1,4 @@
-# maiPulse 1.4 开发者指南
+# maiPulse 1.5 开发者指南
 
 这份指南对应 React + TypeScript 前端和 Node.js + Express + SQLite 服务。先跑通示例，再按需接入落雪和水鱼。仓库自带曲库快照，首次启动不需要机器人、第三方密钥或曲库下载。
 
@@ -255,3 +255,37 @@ Best 50 页包含底力分析、含金量、含水量、推分推荐、等级完
 - 推分按 B35 与 B15 独立计算下一个有收益的达成率门槛。未入榜的谱面按替换最低分计算，多个推荐的收益不能直接相加。牌子按整合曲库中日版收录版本和常规条件估算，未校正地区差异和特殊例外。
 - GET /api/uploads 分页返回当前账号或游客的提交批次，before 参数填上一页末尾的 id。GET /api/uploads/{id} 获取上传时的成绩和原最佳达成率。写入本地档案与批次在同一事务内完成。删除本地或 ADX 档案会删除对应批次。远端只在上游成功响应后记录本站提交，不能据此判断上游最终入库的条数。上传前应告知用户此保留策略。旧版上传无历史可回溯。
 - 静态预览将批次与档案一起保存在当前域名的 localStorage。容量不足时保留原档案并提示写入失败。导出成绩 JSON 仅含合并后的最佳成绩。生产数据库备份包含全部批次。
+
+## 16. 练习、报告与统计口径
+
+- src/Planner.tsx 和 shared/planner.ts 按新旧曲分别重排 B15、B35。同谱只取最佳，优先选择差距较小、拟合难度较低、预计收益较高的候选。自动规划采用贪心排序，不保证全局最优。
+- src/axes.json 保存 [CRITLOG](https://critlog.me/en/maimai/songs) 公开谱面投票与分段统计。本次 421 张谱面。六轴按同 Rating 分段中位数与四分位差估计相对表现，按投票量加权，计算相对个人平均的关联，至少匹配 35 张才展示。50 是中性值。样本偏向高难曲，结果只用于练习参考。
+- 国服牌子按合并版本、落雪在库过滤表和目标标记估算。scripts/catalog.ts 同步生成 src/inactive.json。特殊例外、临时撤曲和更新延迟可能与机台不同。
+- 今日出勤和年度报告只统计档案中带时间的可见记录。按本地日历归类，同谱同时间去重，超过 30 分钟的间隔不计入估算时长。上传增量单独按保留批次统计。没有完整流水时不能推断全年真实游玩次数。轻量分享图由浏览器 Canvas 生成，不保存 B50 快照。
+- src/Scope.tsx 用谱面时间线做 AB 回放、逐帧定位和小节换算。备注存在本机。难点标记相对最后一处难点排布，点击按节拍定位并提前约两秒。音源起拍和上游解析差异可能需要手动微调。
+
+## 17. 服务端接口
+
+除插件接口外，私有数据使用站内会话或受支持的访客 Cookie。写请求设置 X-Mai-Client 为 web。账号管理使用 JSON。账号与权限详见 server/community.ts，所有时间范围使用 ISO 8601。
+
+| 方法和路径 | 行为 |
+| --- | --- |
+| GET /api/site、GET /api/me | 站点公告和注册状态、自己的设备与好友 |
+| POST /api/security/{action} | bind、verify、recover、reset、password、revoke、profile、friend、remove、key、unkey、delete |
+| POST /api/admin | 管理员 read、block、site，最近 20 条非预期错误仅保留类型和时间。上游显示进程最近一次请求的 HTTP 状态，0 表示连接失败 |
+| GET /api/board、POST /api/battle | 已登录可查看自愿公开的本地 Rating 前百。互加好友后提交 name 比较双方本地共同谱面 |
+| GET /api/usage | 批次数、明细 JSON 字节数及容量配置 |
+| GET /api/changes/{source}?from=...&to=... | 左闭右开区间内有增量数据的上传批次汇总 |
+| GET /api/track/{id}/{type}/{index} | 当前档案所有来源最近 100 批中的匹配项，type 使用 standard 或 dx |
+| DELETE /api/uploads/{id} | 删除自己的批次，不回滚档案最佳和上游记录 |
+| GET /api/v1/scores/{source} | 插件只读接口，local 或 adx，返回 scores 数组 |
+
+在账号设置中生成插件密钥，密钥只显示一次。示例从环境变量读取，不要把密钥放进 URL、浏览器构建或公开日志。
+
+```sh
+curl -fsS -H "Authorization: Bearer $MAI_KEY" https://mai.example.com/api/v1/scores/local
+```
+
+每个账号仅一把密钥，重新生成、撤销或改密使旧密钥失效。账号和档案分库存储，备份不包含会话、邮箱验证码与插件密钥。服务器仅同步站内本地和 ADX 档案、社交及账号资料。展示偏好和区间收藏保留在设备上。
+
+测试使用 npm test，覆盖模拟邮件、Turnstile、关系权限、上传隔离和收益计算。浏览器回归使用 APP 指向隔离生产构建，运行 tests/browser.mjs、practice.mjs、settings.mjs、auth.mjs、filters.mjs、mobile-scores.mjs 和 pwa.mjs。不要在真实用户库运行写入测试。

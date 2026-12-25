@@ -1,3 +1,4 @@
+import { Community, Captcha, Recovery } from "./Community";
 import { useEffect, useState } from "react";
 import {
   ArrowLeft,
@@ -60,11 +61,13 @@ export function AccountPanel() {
           </a>
         )}
       </div>
+      {user?.name && <Community />}
       {error && <p role="alert">{error}</p>}
     </>
   );
 }
 export function AuthPage({ register }: { register: boolean }) {
+  const [attempt, retry] = useState(0);
   const [name, rename] = useState(""),
     [password, change] = useState(""),
     [confirm, repeat] = useState(""),
@@ -79,17 +82,22 @@ export function AuthPage({ register }: { register: boolean }) {
       fail("两次输入的密码不一致。");
       return;
     }
+    const captcha = new FormData(e.currentTarget as HTMLFormElement).get(
+      "cf-turnstile-response",
+    );
     wait(true);
     fail("");
     try {
       await request<Session>(register ? "account/register" : "account/login", {
         name,
         password,
+        captcha,
       });
       restart();
     } catch (e) {
       fail((e as Error).message);
       wait(false);
+      retry((n) => n + 1);
     }
   }
   return (
@@ -195,6 +203,7 @@ export function AuthPage({ register }: { register: boolean }) {
                   {error}
                 </p>
               )}
+              {register && <Captcha key={attempt} />}
               <button type="submit" className="primary">
                 {register ? "创建账号" : "登录"}
                 {busy ? (
@@ -206,6 +215,7 @@ export function AuthPage({ register }: { register: boolean }) {
             </fieldset>
           </form>
           <small>游客档案单独保留，登录后不会自动合并。</small>
+          {!register && !showcase && <Recovery />}
           <a href="#overview" className="authGuest">
             以游客身份浏览
           </a>

@@ -74,7 +74,13 @@ export function PlayLink({
   );
 }
 import { Report, NoAnalysis, type Analysis } from "./Analysis";
-export function Breakdown({ chart }: { chart: PickChart }) {
+export function Breakdown({
+  chart,
+  jump,
+}: {
+  chart: PickChart;
+  jump?: (beat: number) => void;
+}) {
   const [analysis, set] = useState<Analysis | null>();
   const [attempt, retry] = useState(0);
   const key = [chart.id, kind(chart), chart.index + 2].join("_");
@@ -103,7 +109,7 @@ export function Breakdown({ chart }: { chart: PickChart }) {
       </div>
     );
   if (!analysis) return <NoAnalysis retry={() => retry(attempt + 1)} />;
-  return <Report key={key} a={analysis} />;
+  return <Report jump={jump} key={key} a={analysis} />;
 }
 
 export function ChartPlayer({
@@ -115,6 +121,7 @@ export function ChartPlayer({
   search: string;
   find: () => void;
 }) {
+  const [jump, locate] = useState<{ url: string; beat: number }>();
   const [wide, expand] = useState(false);
   const chart = search ? target(search) : target("song=1516&kind=dx&diff=5");
   const song = catalog.find((s) => s.id === chart?.id);
@@ -161,6 +168,7 @@ export function ChartPlayer({
         >
           <Scope
             key={url}
+            jump={jump?.url === url ? jump : undefined}
             file={file}
             diff={chart.index + 2}
             expandControl={
@@ -233,7 +241,16 @@ export function ChartPlayer({
               </div>
             ),
         )}
-        <Breakdown key={url} chart={chart} />
+        <Breakdown
+          jump={(beat) => {
+            locate({ url, beat });
+            document
+              .querySelector(".stage")
+              ?.scrollIntoView({ block: "center" });
+          }}
+          key={url}
+          chart={chart}
+        />
         <div className="deckLinks">
           <a
             href="https://github.com/Lxns-Network/maimai-prober-frontend"

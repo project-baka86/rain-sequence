@@ -100,7 +100,13 @@ export async function localAction(
       JSON.stringify({
         ...profile,
         uploads: [
-          batch(id, scores, old?.scores ?? [], profile.updated),
+          batch(
+            id,
+            scores,
+            old?.scores ?? [],
+            profile.updated,
+            profile.rating - (old?.rating || 0),
+          ),
           ...(old?.uploads || []),
         ],
       }),
@@ -141,4 +147,14 @@ export function uploads() {
     ...(read("local")?.uploads || []),
     ...(read("adx")?.uploads || []),
   ].sort((a, b) => b.at.localeCompare(a.at));
+}
+
+export function removeUpload(id: string, at: string) {
+  if (id !== "adx" && id !== "local") return;
+  const p = read(id);
+  if (p)
+    localStorage.setItem(
+      key(id),
+      JSON.stringify({ ...p, uploads: p.uploads?.filter((x) => x.at !== at) }),
+    );
 }

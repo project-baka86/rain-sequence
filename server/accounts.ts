@@ -1,3 +1,5 @@
+import { community } from "./community.ts";
+import type { openArchive } from "./archive.ts";
 import { randomBytes, createHash, timingSafeEqual, scrypt } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import express from "express";
@@ -32,7 +34,11 @@ function cookieSettings(req: Request) {
     secure: req.secure || req.get("x-forwarded-proto") === "https",
   };
 }
-export function registerAccounts(app: Express, path: string) {
+export function registerAccounts(
+  app: Express,
+  path: string,
+  store?: ReturnType<typeof openArchive>,
+) {
   const db = new DatabaseSync(path);
   db.exec(`PRAGMA journal_mode=WAL;
  CREATE TABLE IF NOT EXISTS accounts(id TEXT PRIMARY KEY,name TEXT NOT NULL COLLATE NOCASE UNIQUE,salt TEXT NOT NULL,hash BLOB NOT NULL);
@@ -47,12 +53,20 @@ export function registerAccounts(app: Express, path: string) {
     if (key) return active.get(key, Date.now());
   }
   function login(req: Request, res: Response, id: string, name: string) {
+    if (
+      db.prepare("SELECT blocked FROM member WHERE id=?").get(id)?.blocked !== 0
+    )
+      throw new InputError("账号不可用", 403);
     const secret = token();
     remove.run(sessionKey(req), Date.now());
     db.prepare("INSERT INTO sessions VALUES(?,?,?)").run(
       digest(secret),
       id,
       Date.now() + lifetime,
+    );
+    db.prepare("INSERT INTO devices VALUES(?,?)").run(
+      digest(secret),
+      (req.get("user-agent") || "").slice(0, 140),
     );
     res.cookie("mai_session", secret, {
       ...cookieSettings(req),
@@ -67,6 +81,7 @@ export function registerAccounts(app: Express, path: string) {
     legacyHeaders: false,
     message: { error: "尝试次数过多，请稍后再试。" },
   });
+  const hub = community(app, db, sessionKey, limit, derive, store);
   app.get("/api/account", (req, res) => {
     const user = current(req);
     if (!user && sessionKey(req))
@@ -99,6 +114,7 @@ export function registerAccounts(app: Express, path: string) {
         )
           throw new InputError("密码需为 10–128 个字符。");
         if (action === "register") {
+          await hub.gate(req.body.captcha);
           const id = token(),
             salt = token(),
             hash = await derive(password, salt);
@@ -108,6 +124,7 @@ export function registerAccounts(app: Express, path: string) {
             )
             .run(id, name, salt, hash);
           if (!added.changes) throw new InputError("该用户名已被使用。", 409);
+          db.prepare("INSERT INTO member(id) VALUES(?)").run(id);
           login(req, res, id, name);
         } else {
           const row = db
@@ -116,6 +133,12 @@ export function registerAccounts(app: Express, path: string) {
           const hash = await derive(password, row ? String(row.salt) : token());
           if (!row || !timingSafeEqual(hash, row.hash as Uint8Array))
             throw new InputError("用户名或密码错误。", 401);
+          if (
+            !db
+              .prepare("SELECT 1 FROM accounts WHERE id=? AND salt=?")
+              .get(row.id, row.salt)
+          )
+            throw new InputError("请重新登录", 401);
           login(req, res, String(row.id), String(row.name));
         }
       },

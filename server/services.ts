@@ -19,6 +19,7 @@ export function tokenHeader(key: string, token?: string): Auth {
     throw new InputError("请提供有效的 " + key + "。");
   return { [key]: token };
 }
+export const upstream: Record<string, { time: string; status: number }> = {};
 async function request(
   url: string,
   headers: Auth,
@@ -35,7 +36,15 @@ async function request(
   let response: Response;
   try {
     response = await fetch(url, options);
+    upstream[url.startsWith(lx) ? "落雪" : "水鱼"] = {
+      time: new Date().toISOString(),
+      status: response.status,
+    };
   } catch {
+    upstream[url.startsWith(lx) ? "落雪" : "水鱼"] = {
+      time: new Date().toISOString(),
+      status: 0,
+    };
     throw new InputError(
       write
         ? "未收到上游确认，请先到目标服务器核对成绩。"

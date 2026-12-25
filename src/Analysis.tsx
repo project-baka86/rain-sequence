@@ -37,7 +37,7 @@ export type Analysis = {
   };
 };
 const pct = (n: number) => Math.max(0, Math.min(n, 100));
-function Radar({ axes }: { axes: Axis[] }) {
+export function Radar({ axes }: { axes: Axis[] }) {
   const point = (i: number, r: number) => {
     const angle = (2 * Math.PI * i) / axes.length;
     return [150 + Math.sin(angle) * r, 109 - Math.cos(angle) * r];
@@ -108,13 +108,36 @@ function Radar({ axes }: { axes: Axis[] }) {
     </>
   );
 }
-function Patterns({ items }: { items: Pattern[] }) {
+function Patterns({
+  items,
+  jump,
+}: {
+  items: Pattern[];
+  jump?: (beat: number) => void;
+}) {
   const [type, choose] = useState(""),
     [chronological, sort] = useState(false);
   const rows = items.filter((p) => !type || p.label === type);
   if (chronological) rows.sort((a, b) => a.beat - b.beat);
   return (
     <>
+      {jump && rows.length > 0 && (
+        <div className="beatRail" aria-label="难点时间轴">
+          {rows.map((p, i) => (
+            <button
+              key={i}
+              title={p.label + " · " + p.beat}
+              aria-label={p.label + " 第 " + p.beat + " 拍"}
+              style={{
+                left:
+                  (96 * p.beat) / Math.max(1, ...items.map((x) => x.beat)) +
+                  "%",
+              }}
+              onClick={() => jump(p.beat)}
+            />
+          ))}
+        </div>
+      )}
       <div className="patternOptions">
         <select
           aria-label="难点类型"
@@ -140,13 +163,24 @@ function Patterns({ items }: { items: Pattern[] }) {
           <article key={p.id || i}>
             <b>{p.label}</b> <span>第 {p.measure} 小节</span>
             <p>{p.details}</p>
+            {jump && (
+              <button className="textButton" onClick={() => jump(p.beat)}>
+                定位练习 ›
+              </button>
+            )}
           </article>
         ))}
       </div>
     </>
   );
 }
-export function Report({ a }: { a: Analysis }) {
+export function Report({
+  a,
+  jump,
+}: {
+  a: Analysis;
+  jump?: (beat: number) => void;
+}) {
   const pref = usePrefs();
   const values = [
     a.tapCount,
@@ -268,7 +302,7 @@ export function Report({ a }: { a: Analysis }) {
             <small>RainCore 模型估算，实际定数以曲库为准。</small>
           </>
         )}
-        {tab === 3 && <Patterns items={patterns} />}
+        {tab === 3 && <Patterns jump={jump} items={patterns} />}
       </div>
       <small>AWMC · RainCore 谱面分析</small>
     </div>

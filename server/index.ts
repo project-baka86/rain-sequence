@@ -26,6 +26,8 @@ app.use(
     contentSecurityPolicy: production
       ? {
           directives: {
+            "script-src": ["'self'", "https://challenges.cloudflare.com"],
+            "frame-src": ["'self'", "https://challenges.cloudflare.com"],
             "img-src": ["'self'", "data:", "https://assets2.lxns.net"],
             "media-src": ["https://assets2.lxns.net"],
             "connect-src": ["'self'", "https://raincore1115.github.io"],
@@ -67,7 +69,7 @@ function guest(req: Request, res: Response) {
   });
   return id;
 }
-const accounts = registerAccounts(app, dataDir + "/accounts.sqlite");
+const accounts = registerAccounts(app, dataDir + "/accounts.sqlite", store);
 const owner = (req: Request, res: Response) =>
   accounts.archiveOwner(req, () => guest(req, res));
 const connectionOwner = (req: Request, res: Response) =>
@@ -128,6 +130,9 @@ app.post(
     if (preview.adx && source !== "adx")
       throw new InputError("检测到 AstroDX cache，请将目标切换到 AstroDX。");
     if (req.query.confirm !== "1") return res.json(preview);
+    const max = Number(process.env.UPLOAD_HISTORY_LIMIT);
+    if (max > 0 && Number(store.usage(owner(req, res)).batches) >= max)
+      throw new InputError("上传历史已满，请先导出并删除旧批次。", 409);
     if (source === "df" || source === "lxns") {
       const connection = req.get("x-mai-connection");
       const token = connection
@@ -150,13 +155,54 @@ app.post(
     const name = String(req.query.name || "")
       .trim()
       .slice(0, 30);
-    const data = store.merge(owner(req, res), source, scores, name);
+    const user = owner(req, res),
+      old = store.read(user, source)?.rating || 0;
+    const data = store.merge(user, source, scores, name);
     res.json({
       profile: data,
       at: data.updated,
-      message: "已合并 " + scores.length + " 条成绩。",
+      message:
+        "已合并 " +
+        scores.length +
+        " 条成绩。Rating " +
+        (data.rating >= old ? "+" : "") +
+        (data.rating - old),
     });
   },
+);
+app.get("/api/track/:id/:type/:index", limit, (req, res) =>
+  res.json(
+    store.track(
+      owner(req, res),
+      Number(req.params.id),
+      String(req.params.type),
+      Number(req.params.index),
+    ),
+  ),
+);
+app.delete("/api/uploads/:id", limit, (req, res) => {
+  store.dropBatch(owner(req, res), Number(req.params.id));
+  res.json({ ok: true });
+});
+app.get("/api/changes/:source", limit, (req, res) => {
+  const from = new Date(String(req.query.from)),
+    to = new Date(String(req.query.to));
+  if (!Number.isFinite(+from) || !Number.isFinite(+to))
+    throw new InputError("日期无效");
+  res.json(
+    store.changes(
+      owner(req, res),
+      String(req.params.source),
+      from.toISOString(),
+      to.toISOString(),
+    ),
+  );
+});
+app.get("/api/usage", limit, (req, res) =>
+  res.json({
+    ...store.usage(owner(req, res)),
+    max: Number(process.env.UPLOAD_HISTORY_LIMIT) || 0,
+  }),
 );
 app.get("/api/uploads", limit, (req, res) =>
   res.json(
@@ -208,6 +254,7 @@ app.use(
       return res.status(413).json({ error: "文件超过 8 MB。" });
     if (err.status === 400)
       return res.status(400).json({ error: "请求格式错误。" });
+    app.locals.recordFailure(err.name);
     console.warn("Request failed:", err.name);
     res.status(500).json({ error: "服务暂时不可用，请稍后重试。" });
   },

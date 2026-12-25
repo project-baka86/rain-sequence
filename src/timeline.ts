@@ -22,6 +22,7 @@ export function timeline(raw: string, diff: number) {
     chart,
     duration,
     density,
+    secondsAt: (beat: number) => (timing.msFromBeat(beat) - offset) / 1000,
     beat: (seconds: number) => timing.beatFromMs(seconds * 1000 + offset),
   };
 }

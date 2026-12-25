@@ -30,7 +30,23 @@ try {
       assert(await p.locator(".practiceRow").count());
     assert(await p.evaluate(() => document.body.scrollWidth <= innerWidth));
   }
-  console.log("7 practice panels passed");
+  const click = (name) => p.getByRole("button", { name, exact: true }).click();
+  await click("推分模拟");
+  await click("规划路线");
+  assert.ok(await p.locator(".insightBody input[type=range]").count());
+  await click("分享成绩");
+  await click("匿名分享");
+  const wait = p.waitForEvent("download", { timeout: 25000 });
+  await click("导出高清 PNG");
+  const d = await wait;
+  const buf = await (await import("node:fs/promises")).readFile(await d.path());
+  assert.equal(buf.readUInt32BE(16), 2240);
+  assert.equal(buf.readUInt32BE(20), 2370);
+  await p.goto((process.env.APP || "http://localhost:3108") + "/#overview");
+  await click("今日出勤");
+  await p.getByText("导出报告 PNG").waitFor();
+  assert.ok(await p.evaluate(() => document.body.scrollWidth <= innerWidth));
+  console.log("9 practice panels, PNG export and reports passed");
 } finally {
   await browser.close();
 }

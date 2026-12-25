@@ -1,3 +1,4 @@
+import { SiteBanner } from "./Community";
 import { AuthPage } from "./Auth";
 import { useState, useEffect, useRef, useLayoutEffect } from "react";
 import { createRoot } from "react-dom/client";
@@ -26,6 +27,8 @@ import type { Profile, Source, Song } from "../shared/model";
 import { sources } from "../shared/model";
 import { Menu, ServerIcon, request, showcase, reduced } from "./ui";
 import type { Details } from "./ui";
+import { viewed } from "./Reports";
+import "./plus.css";
 import { Overview, Detail, Scores, Library as SongList } from "./Pages";
 import { sourceIds, Query, Upload } from "./Dialogs";
 import { QuickSearch, SavedContext } from "./discovery";
@@ -131,6 +134,7 @@ function App() {
     window.scrollTo({ top: 0, behavior: "instant" });
   };
   function present(p: Profile, stay = false) {
+    if (p.source !== "demo") viewed.set(p.source, p);
     display(p);
     close();
     fail("");
@@ -174,6 +178,48 @@ function App() {
       if (run === sequence.current) wait(false);
     }
   }
+  useEffect(() => {
+    if (
+      page > 2 ||
+      modal ||
+      busy ||
+      !profile ||
+      !(
+        profile.source === "local" ||
+        profile.source === "adx" ||
+        profile.source === "demo"
+      )
+    )
+      return;
+    const source = profile.source;
+    let y = -1;
+    function begin(e: TouchEvent) {
+      y =
+        scrollY <= 0 &&
+        e.touches.length === 1 &&
+        !document.querySelector("dialog[open]")
+          ? e.touches[0].clientY
+          : -1;
+    }
+    function refresh(e: TouchEvent) {
+      if (y >= 0 && scrollY <= 0 && e.changedTouches[0].clientY - y > 110) {
+        y = -1;
+        void (
+          source === "demo"
+            ? demo(true)
+            : lookup("", "", undefined, source, true)
+        )
+          .then(() => notify("成绩已刷新"))
+          .catch((e) => notify(e.message));
+      }
+    }
+    window.addEventListener("touchstart", begin, { passive: true });
+    window.addEventListener("touchend", refresh);
+    return () => {
+      window.removeEventListener("touchstart", begin);
+      window.removeEventListener("touchend", refresh);
+    };
+  }, [page, profile, modal, busy]);
   async function switchTo(s: Source | "demo") {
     if (s === "demo") return demo();
     choose(s);
@@ -320,6 +366,7 @@ function App() {
     try {
       localStorage.setItem("favorites", JSON.stringify(list));
       save(list);
+      notify(list.includes(id) ? "已加入练习清单" : "已取消收藏");
     } catch {
       notify("无法保存，请检查浏览器存储权限。");
     }
@@ -428,6 +475,7 @@ function App() {
             </div>
           </header>
           <main className="wrap">
+            <SiteBanner />
             <div className={"pageBar " + (showSearch ? "withSearch" : "")}>
               <div className="pageHeading">
                 <h1>{page === 5 ? "设置" : pages[page]}</h1>
@@ -551,7 +599,10 @@ function App() {
                       section={filter}
                       select={(s) => go(5, s)}
                       update={update}
-                      demo={() => demo()}
+                      demo={() => {
+                        viewed.clear();
+                        return demo();
+                      }}
                       switchTo={switchTo}
                       upload={() => open("upload")}
                     />
@@ -563,6 +614,7 @@ function App() {
                     />
                   ) : page === 0 ? (
                     <Overview
+                      catalog={catalog}
                       profile={profile}
                       inspect={inspect}
                       notify={notify}
