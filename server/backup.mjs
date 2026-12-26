@@ -39,7 +39,7 @@ try {
       if (file === "accounts.sqlite")
         copy.exec(
           "DELETE FROM sessions; " +
-            ["mailcodes", "apikeys"]
+            ["mailcodes", "apikeys", "spaces"]
               .filter((t) =>
                 copy
                   .prepare("SELECT name FROM sqlite_schema WHERE name=?")

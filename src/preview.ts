@@ -129,7 +129,13 @@ export function exportProfile(p: Profile) {
     dx_score: s.dx,
     fc: s.fc,
     fs: s.fs,
-    play_time: s.time,
+    ...{
+      [s.timeSource === "upload"
+        ? "upload_time"
+        : s.timeSource === "last"
+          ? "last_played_time"
+          : "play_time"]: s.time,
+    },
     play_count: s.playCount,
   }));
   const a = document.createElement("a");

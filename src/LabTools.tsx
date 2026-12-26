@@ -201,6 +201,42 @@ export function Roulette({ p, catalog, inspect, initial }: ToolProps) {
     </div>
   );
 }
+function TapEstimate({ n }: { n: NonNullable<ReturnType<typeof noteStats>> }) {
+  const [hits, set] = useState([0, 0, 0]);
+  const loss = n.great * (hits[0] + 2.5 * hits[1] + 5 * hits[2]);
+  return (
+    <details>
+      <summary>TAP 理论达成率</summary>
+      <p>只计算普通 TAP，其余音符按满分计。共 {n.tap} 个 TAP。</p>
+      <div className="courseFields">
+        {["GREAT", "GOOD", "MISS"].map((j, i) => (
+          <label key={j}>
+            {j}
+            <input
+              type="number"
+              min="0"
+              max={n.tap}
+              value={hits[i] || ""}
+              placeholder="0"
+              onChange={(e) =>
+                set(
+                  hits.map((v, k) =>
+                    i === k ? Math.max(0, Math.floor(+e.target.value)) : v,
+                  ),
+                )
+              }
+            />
+          </label>
+        ))}
+      </div>
+      <strong>
+        {hits.reduce((a, b) => a + b, 0) > n.tap
+          ? "判定数量超过 TAP 总数"
+          : (n.ceiling - loss).toFixed(4) + "%"}
+      </strong>
+    </details>
+  );
+}
 export function Calculator({ catalog, inspect, initial }: ToolProps) {
   const [ds, set] = useState(initial.match(/\d+(?:\.\d+)?/)?.[0] || "14.5"),
     [q, search] = useState(""),
@@ -303,6 +339,7 @@ export function Calculator({ catalog, inspect, initial }: ToolProps) {
               </span>
             ))}
           </div>
+          <TapEstimate key={scoreKey(active)} n={n} />
           <ChartFacts chart={active.chart} />
         </>
       ) : (

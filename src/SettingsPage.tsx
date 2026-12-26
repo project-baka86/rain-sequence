@@ -1,3 +1,4 @@
+import { WorkspaceSync } from "./WorkspaceSync";
 import { UploadLog } from "./History";
 import { AccountPanel } from "./Auth";
 import { useState, useEffect } from "react";
@@ -149,7 +150,7 @@ function CacheInfo() {
           </p>
         </details>
       </div>
-      <p>maiPulse 1.7 · {showcase ? "静态预览" : "完整服务"}</p>
+      <p>maiPulse 1.8 · {showcase ? "静态预览" : "完整服务"}</p>
     </>
   );
 }
@@ -333,6 +334,7 @@ export function SettingsPage({
             <>
               <AccountPanel />
               <UploadLog />
+              <WorkspaceSync />
               <div className="prefSources">
                 {sourceIds.map((s) => (
                   <button key={s} onClick={() => switchTo(s)}>
@@ -375,6 +377,11 @@ export function SettingsPage({
                     ["violet", "鸢尾紫", "#7552cb"],
                     ["teal", "松绿", "#007c76"],
                     ["rose", "玫瑰", "#b73b6c"],
+                    [
+                      "auto",
+                      "随时间变色",
+                      "conic-gradient(#245ce6,#b73b6c,#7552cb,#007c76,#245ce6)",
+                    ],
                   ].map(([id, label, c]) => (
                     <button
                       aria-label={label}
@@ -389,6 +396,9 @@ export function SettingsPage({
                   ))}
                 </span>
               </div>
+              <p>
+                时间主题随本机时钟切换，凌晨鸢尾紫、上午松绿、下午钴蓝、夜间玫瑰。
+              </p>
               {toggle("less", "减少动态效果")}
               <p>开启后减少页面过渡，并默认关闭播放器打击特效。</p>
             </>

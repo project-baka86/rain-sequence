@@ -1,3 +1,4 @@
+import { checkpoint } from "./WorkspaceSync";
 import { Impressions } from "./Impressions";
 import { ChartFacts } from "./LabTools";
 import { PracticeRoute } from "./PracticeRoute";
@@ -376,6 +377,7 @@ export function Overview({
       layout.slice(0, i) +
       (layout[i] === "1" ? "0" : "1") +
       layout.slice(i + 1);
+    checkpoint();
     arrange(next);
     localStorage.setItem("dashboard", next);
   }
@@ -384,6 +386,9 @@ export function Overview({
     <>
       <Hero p={p} notify={notify} onBest={onBest} />
       <div className="reportTools">
+        <button onClick={() => (location.hash = "lab?show=舞萌生涯")}>
+          舞萌生涯
+        </button>
         <Reports p={p} catalog={catalog} />
         <details className="plus">
           <summary>首页布局</summary>

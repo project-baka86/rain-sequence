@@ -226,6 +226,15 @@ export function exportRows(rows: Score[], local = true) {
     type: s.type,
     level_index: s.index,
     achievements: s.achievement,
+    ...(local && s.time
+      ? {
+          [s.timeSource === "upload"
+            ? "upload_time"
+            : s.timeSource === "last"
+              ? "last_played_time"
+              : "play_time"]: s.time,
+        }
+      : {}),
     ...(local && s.playCount != null ? { play_count: s.playCount } : {}),
     dx_score: s.dx,
     fc: s.fc || null,

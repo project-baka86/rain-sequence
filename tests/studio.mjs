@@ -1,0 +1,103 @@
+import { chromium } from "playwright-core";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+const browser = await chromium.launch({
+  executablePath: process.env.CHROME_PATH || "/usr/bin/chromium",
+  args: ["--no-sandbox", "--enable-unsafe-swiftshader"],
+});
+const root = process.env.APP || "http://localhost:3000";
+try {
+  const page = await browser.newPage({
+    viewport: { width: 320, height: 800 },
+    serviceWorkers: "block",
+  });
+  page.setDefaultTimeout(20000);
+  page.on("pageerror", (e) => {
+    console.error(e);
+    process.exitCode = 1;
+  });
+  await page.route("https://assets2.lxns.net/**", (r) => r.abort());
+  await page.route("https://raincore1115.github.io/**", (r) =>
+    r.fulfill({
+      headers: { "access-control-allow-origin": "*" },
+      body: r.request().url().includes("/simai/")
+        ? "&inote_5=(120){4}1,2,3,4,5,6,7,8,E"
+        : JSON.stringify({
+            configAnalysis: {
+              totalNotes: 8,
+              patterns: [
+                {
+                  label: "交互",
+                  measure: 1,
+                  beat: 4,
+                  details: "test",
+                  id: "a",
+                },
+                {
+                  label: "扫键",
+                  measure: 2,
+                  beat: 8,
+                  details: "test",
+                  id: "b",
+                },
+                {
+                  label: "交互",
+                  measure: 2,
+                  beat: 9,
+                  details: "test",
+                  id: "c",
+                },
+              ],
+            },
+          }),
+    }),
+  );
+  await page.goto(root + "/#best?show=share");
+  const click = (name) =>
+    page.getByRole("button", { name, exact: true }).first().click();
+  const preview = () =>
+    page.locator(".studioPreview canvas").evaluate((c) => c.toDataURL());
+  const writes = [];
+  page.on("request", (r) => {
+    if (r.method() !== "GET") writes.push(r.url());
+  });
+  await click("暮樱");
+  await page.getByLabel("姓名框").selectOption("胶囊");
+  await page.getByLabel("称号", { exact: true }).fill("custom title");
+  await click("匿名分享");
+  await page.locator(".studioExport:enabled").waitFor();
+  const anonymous = await preview();
+  await click("匿名分享");
+  await page.getByLabel("上传背景").setInputFiles("public/app-192.png");
+  await page.getByRole("button", { name: "清除图片" }).waitFor();
+  await page.getByLabel("上传搭档").setInputFiles("public/app-192.png");
+  await page.locator(".studioExport:enabled").waitFor();
+  assert.ok((await preview()) !== anonymous);
+  assert.ok(await page.evaluate(() => document.body.scrollWidth <= innerWidth));
+  await click("匿名分享");
+  assert.ok((await preview()) === anonymous);
+  await click("放大预览");
+  await page.locator(".studioLarge canvas").waitFor();
+  await page.keyboard.press("Escape");
+  const wait = page.waitForEvent("download");
+  await click("导出高清 PNG");
+  const d = await wait;
+  const buf = await readFile(await d.path());
+  assert.equal(buf.readUInt32BE(16), 2240);
+  assert.equal(buf.readUInt32BE(20), 2370);
+  assert.deepEqual(writes, []);
+  await page.goto(root + "/#preview?song=1516&kind=dx&diff=5");
+  await click("难点");
+  await click("第 2 小节 · 2 处难点");
+  assert.equal(await page.locator(".patternRows article").count(), 2);
+  await click("交互 × 2");
+  assert.equal(await page.locator(".heatCells button").count(), 2);
+  await click("第 1 小节 · 1 处难点");
+  assert.equal(await page.locator(".patternRows article").count(), 1);
+  assert.ok(await page.evaluate(() => document.body.scrollWidth <= innerWidth));
+  console.log(
+    "320px B50 preview, local artwork, anonymous export, PNG size and RainCore heatmap passed",
+  );
+} finally {
+  await browser.close();
+}

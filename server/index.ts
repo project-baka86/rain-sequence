@@ -230,10 +230,7 @@ app.get("/api/archive/:source", (req, res) => {
   if (!data) throw new InputError("暂无存档。", 404);
   res.attachment(source + "-scores.json").json({
     name: data.name,
-    scores: exportRows(data.scores).map((s, i) => ({
-      ...s,
-      play_time: data.scores[i].time,
-    })),
+    scores: exportRows(data.scores),
   });
 });
 app.delete("/api/archive/:source", (req, res) => {

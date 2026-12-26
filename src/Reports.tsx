@@ -1,17 +1,9 @@
 import { period } from "../shared/lab";
 import { useState, useEffect } from "react";
-import { Modal, request, showcase, coverPath, inlineImage } from "./ui";
-import {
-  scoreKey,
-  difficulties,
-  grade,
-  displayCombo,
-  sources,
-  type Profile,
-  type Score,
-} from "../shared/model";
+import { Modal, request, showcase } from "./ui";
+import { scoreKey, sources, type Profile, type Score } from "../shared/model";
 import { stamp } from "../shared/uploads";
-import { usePrefs } from "./preferences";
+
 import { suggestions } from "../shared/insights";
 import type { Song } from "../shared/model";
 export const viewed = new Map<string, Profile>();
@@ -47,110 +39,7 @@ function pen(ctx: CanvasRenderingContext2D, night: boolean) {
     ctx.fillText(t, x, y, max);
   };
 }
-export function ExportBest({ p }: { p: Profile }) {
-  const v = usePrefs(),
-    [busy, set] = useState(false),
-    [night, theme] = useState(false),
-    [hide, mask] = useState(false);
-  async function render() {
-    set(true);
-    try {
-      const { c, ctx } = canvas(2240, 2370, night),
-        text = pen(ctx, night);
-      text("maiPulse   /   BEST 50", 56, 93, 51, 850);
-      text(hide ? "PLAYER" : v.name || p.name, 980, 93, 49, 670);
-      text("DX Rating   " + p.rating, 1690, 93, 50, 480);
-      const image = async (s: Score) => {
-        const img = new Image();
-        img.crossOrigin = "anonymous";
-        img.referrerPolicy = "no-referrer";
-        img.src = inlineImage(s.id) || coverPath(s.id);
-        try {
-          await Promise.race([
-            img.decode(),
-            new Promise((_, reject) => setTimeout(reject, 4500)),
-          ]);
-          return img;
-        } catch {
-          return null;
-        }
-      };
-      for (const fresh of [false, true]) {
-        const list = fresh ? p.fresh : p.old,
-          top = fresh ? 1680 : 190;
-        text(
-          fresh ? "B15    /    " + p.newTotal : "B35    /    " + p.oldTotal,
-          56,
-          top,
-          40,
-          900,
-        );
-        await Promise.all(
-          list.map(async (s, i) => {
-            const img = await image(s),
-              x = 50 + (i % 5) * 430,
-              y = top + 28 + Math.floor(i / 5) * 198;
-            ctx.fillStyle = night ? "#192342" : "#ffffffeb";
-            ctx.beginPath();
-            ctx.roundRect(x, y, 414, 182, 20);
-            ctx.fill();
-            if (img) ctx.drawImage(img, x + 14, y + 18, 105, 105);
-            else text("#" + s.id, x + 18, y + 76, 24, 94);
-            text(s.title, x + 132, y + 43, 25, 265);
-            text(s.achievement.toFixed(4) + "%", x + 132, y + 88, 37, 265);
-            text(
-              grade(s.achievement) +
-                "   " +
-                s.ra +
-                " RA   " +
-                displayCombo(s.fc) +
-                " " +
-                displayCombo(s.fs),
-              x + 132,
-              y + 122,
-              23,
-              265,
-              night ? "#91ccff" : "#3857c5",
-            );
-            text(
-              "#" +
-                (i + 1) +
-                "    " +
-                s.type.toUpperCase() +
-                "   " +
-                difficulties[s.index] +
-                " " +
-                s.ds.toFixed(1) +
-                "    DX " +
-                s.dx,
-              x + 16,
-              y + 162,
-              21,
-              380,
-            );
-          }),
-        );
-      }
-      download(c, "maiPulse-B50");
-    } finally {
-      set(false);
-    }
-  }
-  return (
-    <div className="plus">
-      <button aria-pressed={night} onClick={() => theme(!night)}>
-        深色底图
-      </button>
-      <button aria-pressed={hide} onClick={() => mask(!hide)}>
-        匿名分享
-      </button>
-      <button disabled={busy} onClick={render}>
-        {busy ? "正在绘制…" : "导出高清 PNG"}
-      </button>
-      <p>2240 × 2370 · 不含好友码。曲绘不可用时显示 ID。</p>
-    </div>
-  );
-}
+export { BestStudio as ExportBest } from "./BestStudio";
 type Point = {
   source: keyof typeof sources;
   at: string;
@@ -359,7 +248,11 @@ function ReportBody({ p, catalog, mode }: ReportProps & { mode: string }) {
   const day = (x: Score) => new Date(x.time!).toLocaleDateString();
   const times = new Map<string, Score>();
   for (const s of [...p.recent, ...p.scores])
-    if (s.time && Number.isFinite(Date.parse(s.time)))
+    if (
+      s.time &&
+      !("timeSource" in s && s.timeSource === "upload") &&
+      Number.isFinite(Date.parse(s.time))
+    )
       times.set(scoreKey(s) + s.time, s);
   const rows = [...times.values()]
     .filter((x) => {
@@ -454,7 +347,7 @@ function ReportBody({ p, catalog, mode }: ReportProps & { mode: string }) {
       </section>
       <p>
         上传增量按保留批次的上传日期统计，首次建档从 0
-        起算。游玩统计仅使用当前档案带时间的成绩与近期记录，同谱同时间去重。超过
+        起算。游玩统计仅使用当前档案带时间的成绩与近期记录，排除仅有上传时间的成绩，同谱同时间去重。超过
         30 分钟的间隔不计入时长，缺少完整记录时仅供参考。
       </p>
       {waiting && <p role="status">正在汇总本期上传记录…</p>}

@@ -8,6 +8,7 @@ export type Chart = {
   native?: number;
   charter?: string;
   notes?: number[];
+  editions?: (number | null)[];
   history?: [string, number][];
   after?: number;
   jp?: string;
@@ -34,6 +35,7 @@ export type Score = {
   fc: string;
   fs: string;
   ra: number;
+  timeSource?: "play" | "last" | "upload";
   time?: string;
   playCount?: number;
   isNew: boolean;
@@ -60,6 +62,7 @@ export type Profile = {
 };
 export type Preview = {
   count: number;
+  duplicates?: number;
   skipped: number;
   failures: string[];
   format: string;

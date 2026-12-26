@@ -1,3 +1,4 @@
+import { workspace } from "../shared/workspace.ts";
 import { registerAliases } from "./aliases.ts";
 import { upstream } from "./services.ts";
 import express from "express";
@@ -23,6 +24,14 @@ export function community(
 CREATE TABLE IF NOT EXISTS mailcodes(account TEXT PRIMARY KEY REFERENCES accounts ON DELETE CASCADE,kind TEXT,email TEXT,expires INTEGER,code TEXT);
 CREATE TABLE IF NOT EXISTS devices(key TEXT PRIMARY KEY REFERENCES sessions ON DELETE CASCADE,agent TEXT);
 CREATE TABLE IF NOT EXISTS links(src TEXT REFERENCES accounts ON DELETE CASCADE,dst TEXT REFERENCES accounts ON DELETE CASCADE,PRIMARY KEY(src,dst));
+CREATE TABLE IF NOT EXISTS spaces(account TEXT PRIMARY KEY REFERENCES accounts ON DELETE CASCADE,token TEXT UNIQUE NOT NULL,scores INTEGER NOT NULL,expires INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS activity_settings(account TEXT PRIMARY KEY REFERENCES accounts ON DELETE CASCADE,since TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS challenges(
+ id INTEGER PRIMARY KEY AUTOINCREMENT,first TEXT NOT NULL,second TEXT NOT NULL,chart TEXT NOT NULL,goal REAL NOT NULL,creator TEXT NOT NULL,
+ UNIQUE(first,second,chart),
+ FOREIGN KEY(first,second) REFERENCES links(src,dst) ON DELETE CASCADE,
+ FOREIGN KEY(second,first) REFERENCES links(src,dst) ON DELETE CASCADE
+);
 CREATE TABLE IF NOT EXISTS site(k TEXT PRIMARY KEY,v TEXT);
 CREATE TABLE IF NOT EXISTS apikeys(account TEXT PRIMARY KEY REFERENCES accounts ON DELETE CASCADE,token TEXT UNIQUE);
 CREATE TABLE IF NOT EXISTS impressions(
@@ -67,6 +76,33 @@ DELETE FROM sessions WHERE account IN (SELECT id FROM member WHERE blocked=1);`)
   });
   const json = express.json({ limit: "5kb" });
   registerAliases(app, db, identity, admin, throttle);
+  db.exec(
+    "CREATE TABLE IF NOT EXISTS workspace(account TEXT PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE, data TEXT NOT NULL, at INTEGER NOT NULL)",
+  );
+  app.post(
+    "/api/workspace",
+    throttle(30, 60000),
+    express.json({ limit: "32kb" }),
+    (req, res) => {
+      const { id } = actor(req),
+        action = req.body?.action;
+      if (action === "save") {
+        const data = workspace(req.body.data);
+        if (!data) throw new InputError("配置格式错误。");
+        db.prepare("INSERT OR REPLACE INTO workspace VALUES(?,?,?)").run(
+          id,
+          JSON.stringify(data),
+          Date.now(),
+        );
+      } else if (action === "delete")
+        db.prepare("DELETE FROM workspace WHERE account=?").run(id);
+      else if (action !== "read") throw new InputError("未知操作。");
+      const row = db
+        .prepare("SELECT data,at FROM workspace WHERE account=?")
+        .get(id);
+      res.json(row ? { data: JSON.parse(String(row.data)), at: row.at } : null);
+    },
+  );
   // Reply threads are one level deep. Each indexed lookup reads a bounded page.
   const impressions = "/api/impressions/:id/:type/:index";
   function chartKey(req: Request) {
@@ -167,6 +203,15 @@ DELETE FROM sessions WHERE account IN (SELECT id FROM member WHERE blocked=1);`)
     res.json({
       ...user,
       admin: admin(user.id),
+      space:
+        db
+          .prepare(
+            "SELECT scores,expires FROM spaces WHERE account=? AND expires>?",
+          )
+          .get(user.id, Date.now()) || null,
+      activity: !!db
+        .prepare("SELECT 1 FROM activity_settings WHERE account=?")
+        .get(user.id),
       devices,
       friends,
       mail,
@@ -193,7 +238,7 @@ DELETE FROM sessions WHERE account IN (SELECT id FROM member WHERE blocked=1);`)
     db.exec("BEGIN IMMEDIATE");
     try {
       change();
-      for (const table of ["sessions", "apikeys", "mailcodes"])
+      for (const table of ["sessions", "apikeys", "mailcodes", "spaces"])
         db.prepare("DELETE FROM " + table + " WHERE account=?").run(id);
       db.exec("COMMIT");
     } catch (error) {
@@ -378,23 +423,183 @@ DELETE FROM sessions WHERE account IN (SELECT id FROM member WHERE blocked=1);`)
         .slice(0, 100),
     );
   });
-  app.post("/api/battle", socialLimit, json, (req, res) => {
-    const u = actor(req);
-    const target = db
+  // Share capabilities are independent from ranking visibility and friendship.
+  app.post("/api/space", throttle(60, 60_000), json, (req, res) => {
+    const raw = req.body?.token;
+    const link =
+      typeof raw === "string" &&
+      /^[0-9a-f]{48}$/.test(raw) &&
+      db
+        .prepare(
+          `
+    SELECT a.id,a.name,m.bio,s.scores FROM spaces s JOIN accounts a ON s.account=a.id
+    JOIN member m ON m.id=a.id WHERE s.token=? AND s.expires>? AND m.blocked=0`,
+        )
+        .get(hash(raw), Date.now());
+    if (!link) throw new InputError("此分享链接已失效或已被撤销。", 404);
+    const local = link.scores
+      ? store?.read("account:" + link.id, "local")
+      : undefined;
+    // Explicit allowlist: never expose play times, archive nickname, friend code or other sources.
+    res.json({
+      name: link.name,
+      bio: link.bio,
+      shared: !!link.scores,
+      rating: local?.rating,
+      scores: local?.scores
+        .map(({ id, type, title, index, achievement, level, ra, fc, fs }) => ({
+          id,
+          type,
+          title,
+          index,
+          achievement,
+          level,
+          ra,
+          fc,
+          fs,
+        }))
+        .sort((a, b) => b.ra - a.ra),
+    });
+  });
+  app.post("/api/social", socialLimit, json, (req, res) => {
+    const { id } = actor(req),
+      b = req.body || {};
+    if (b.action === "publish") {
+      const raw = rand();
+      db.prepare(
+        "INSERT OR REPLACE INTO spaces(account,token,scores,expires) VALUES(?,?,?,?)",
+      ).run(
+        id,
+        hash(raw),
+        b.scores === true ? 1 : 0,
+        Date.now() + 30 * 86400000,
+      );
+      return res.json({ token: raw });
+    }
+    if (b.action === "revoke") {
+      db.prepare("DELETE FROM spaces WHERE account=?").run(id);
+      return res.json({ ok: true });
+    }
+    if (b.action === "activity") {
+      if (b.enabled === true)
+        db.prepare(
+          "INSERT OR IGNORE INTO activity_settings(account,since) VALUES(?,?)",
+        ).run(id, new Date().toISOString());
+      else db.prepare("DELETE FROM activity_settings WHERE account=?").run(id);
+      return res.json({ ok: true });
+    }
+    if (b.action === "feed") {
+      const friends = db
+        .prepare(
+          `SELECT a.name,a.id,s.since FROM activity_settings s
+       JOIN accounts a ON a.id=s.account JOIN member m ON a.id=m.id
+       JOIN links l ON l.dst=a.id JOIN links r ON r.src=a.id
+       WHERE l.src=? AND r.dst=? AND m.blocked=0`,
+        )
+        .all(id, id);
+      const events = friends.flatMap((f) =>
+        (
+          store?.history("account:" + f.id, Number.MAX_SAFE_INTEGER, {
+            source: "local",
+            from: String(f.since),
+          }) || []
+        ).map((x) => ({
+          name: f.name,
+          at: String(x.at),
+          added: x.added,
+          improved: x.improved,
+        })),
+      );
+      return res.json(
+        events.sort((a, b) => b.at.localeCompare(a.at)).slice(0, 25),
+      );
+    }
+    throw new InputError("未知操作。");
+  });
+  const mutual = (id: string, name: unknown) => {
+    const row = db
       .prepare(
         "SELECT a.id FROM accounts a JOIN member m ON m.id=a.id JOIN links l ON l.dst=a.id JOIN links r ON r.src=a.id WHERE a.name=? AND l.src=? AND r.dst=? AND blocked=0",
       )
-      .get(String(req.body?.name), u.id, u.id);
-    if (!target) throw new InputError("请先互加好友", 403);
-    const read = (id: string) =>
-      store?.read("account:" + id, "local")?.scores || [];
+      .get(String(name), id, id);
+    if (!row) throw new InputError("请先互加好友", 403);
+    return String(row.id);
+  };
+  const localScores = (id: string) =>
+    store?.read("account:" + id, "local")?.scores || [];
+  app.post("/api/challenges", socialLimit, json, (req, res) => {
+    const { id } = actor(req),
+      b = req.body || {},
+      friend = mutual(id, b.name);
+    const mine = new Map(localScores(id).map((s) => [scoreKey(s), s]));
+    const theirs = new Map(localScores(friend).map((s) => [scoreKey(s), s]));
+    const pair = [id, friend].sort();
+    if (b.action === "create") {
+      const s = mine.get(b.chart);
+      if (!s || !theirs.has(b.chart))
+        throw new InputError("请选择双方都有成绩的谱面。");
+      if (!Number.isFinite(b.goal) || b.goal < 1 || b.goal > 101)
+        throw new InputError("目标达成率范围为 1–101%。");
+      if (
+        Number(
+          db
+            .prepare(
+              "SELECT count(*) AS n FROM challenges WHERE first=? AND second=?",
+            )
+            .get(...pair)?.n,
+        ) >= 20
+      )
+        throw new InputError("每对好友最多保留 20 项挑战。");
+      const result = db
+        .prepare(
+          "INSERT INTO challenges(first,second,chart,goal,creator) VALUES(?,?,?,?,?) ON CONFLICT(first,second,chart) DO NOTHING",
+        )
+        .run(...pair, b.chart, Math.round(b.goal * 10000) / 10000, id);
+      if (!result.changes) throw new InputError("这张谱面已有挑战。", 409);
+    } else if (b.action === "remove") {
+      if (
+        !Number.isSafeInteger(b.id) ||
+        !db
+          .prepare("DELETE FROM challenges WHERE id=? AND first=? AND second=?")
+          .run(b.id, ...pair).changes
+      )
+        throw new InputError("没有此挑战。", 404);
+    } else if (b.action !== "list") throw new InputError("未知操作。");
+    const rows = db
+      .prepare(
+        "SELECT id,chart,goal,creator FROM challenges WHERE first=? AND second=? ORDER BY id DESC",
+      )
+      .all(...pair);
+    res.json(
+      rows.map((row) => {
+        const s = mine.get(String(row.chart)),
+          other = theirs.get(String(row.chart));
+        const goal = Number(row.goal);
+        return {
+          id: row.id,
+          title: s?.title || "成绩已移除",
+          type: s?.type,
+          index: s?.index,
+          goal,
+          mine: row.creator === id,
+          you: s && other ? s.achievement : null,
+          other: s && other ? other.achievement : null,
+        };
+      }),
+    );
+  });
+  app.post("/api/battle", socialLimit, json, (req, res) => {
+    const u = actor(req);
+    const target = mutual(u.id, req.body?.name);
+    const read = localScores;
     const rivals = new Map(
-      read(String(target.id)).map((s) => [scoreKey(s), s.achievement]),
+      read(target).map((s) => [scoreKey(s), s.achievement]),
     );
     res.json(
       read(u.id)
         .filter((s) => rivals.has(scoreKey(s)))
         .map((s) => ({
+          chart: scoreKey(s),
           title: s.title,
           type: s.type,
           index: s.index,

@@ -224,7 +224,7 @@ src/inline 存放随应用加载的 23 枚评级与达成标记和 73 张示例�
 
 ## 13. 设置中心
 
-通过 `/#settings` 打开，子页使用 `?show=account`、appearance、profile、scores、player、cache。src/SettingsPage.tsx 提供设置搜索与响应式导航，src/preferences.ts 管理偏好模型。主题、收藏、头像和布局保存在浏览器中，换设备需重新设置。缓存清理只操作本应用 Cache Storage 中 jackets 与 ratings 目录的下载资源。用 `node tests/settings.mjs` 验证保存、移动导航、播放器和展示精度。
+通过 `/#settings` 打开，子页使用 `?show=account`、appearance、profile、scores、player、cache。src/SettingsPage.tsx 提供设置搜索与响应式导航，src/preferences.ts 管理偏好模型。主题、收藏和首页布局可手动同步，头像仅保存在本机。缓存清理只操作本应用 Cache Storage 中 jackets 与 ratings 目录的下载资源。用 `node tests/settings.mjs` 验证保存、移动导航、播放器和展示精度。
 
 ## 14. 站内账号与会话
 
@@ -334,3 +334,25 @@ curl -fsS -H "Authorization: Bearer $MAI_KEY" https://mai.example.com/api/v1/sco
 ### 回归
 
 运行 npm test、npm run build 和 npm run build:preview。以 APP 指向隔离测试服务，分别执行 node tests/lab.mjs 和 node tests/drills.mjs。前者检查实验室、指令路由及固定目标，后者使用合成谱面验证分段练习。其余浏览器测试见第 17 节。
+
+## 20. 生涯、模拟与玩家空间
+
+### 成绩时间与版本
+
+- 导入预览中的 `duplicates` 是有效记录数减去不同谱面数，跳过的无效项另计。导出本地 JSON 时保留时间来源。`Score.timeSource` 的 play、last、upload 分别表示游玩、最后游玩、上传。旧档案缺少时间来源时沿用原有时间，无法回溯识别过去混入的上传时间。
+- `shared/career.ts` 按本地日期聚合，同谱同刻去重。上传时间不计出勤。用户可手动补充当前 local 或 adx 档案最近五批、合计最多 6000 条明细。曲线来自档案实际提供的趋势点。
+- `npm run catalog` 同时生成 shared/editions.ts 与 server/songs.json，必须一起提交。Chart.editions 按版本列表下标保存有明确记录的定数。版本模拟从日版 DX 开始，用该发行批次的首发谱面组成 B15，较早谱面组成 B35。缺失值可选排除，估算时使用当前成绩定数。换代模型将两组并入旧曲前 35，忽略新收录、下架及未来定数变化。
+- 随机段位只在当前页面保存判定，按配置扣血，存活且还有下一曲才回复。TAP 理论达成率假设其他音符满分，GREAT、GOOD、MISS 分别损失普通 TAP 基础分的 20%、50%、100%。
+
+### 账号接口
+
+以下接口接受 JSON POST。除读取分享空间外均需同源登录会话。客户端使用 src/ui.tsx 的 request，并传入 x-mai-client 请求头。
+
+| 路径 | 操作 | 数据范围 |
+| --- | --- | --- |
+| /api/social | publish、revoke、activity、feed | 分享链接独立于排行榜。好友动态需主动开启，仅显示开启后的本地上传摘要 |
+| /api/space | token | 通过 URL 片段传到页面，再在请求体中提交。默认公开用户名和签名，scores 为 true 时额外公开本地 Rating 与最佳成绩，不含时间和好友码 |
+| /api/challenges | create、list、remove | 仅互关双方，每对最多 20 项，解除关系清空 |
+| /api/workspace | save、read、delete | 每个账号一份配置，保存时 data 仅取 theme、accent、dashboard、favorites。无副本时返回 JSON null |
+
+启动时自动建表。升级前按 DEPLOY.md 备份，恢复副本时分享链接与会话一起失效。静态版不提供站内社交或配置云同步。使用隔离数据目录运行 npm test、npm run build、npm run build:preview，再将 APP 指向本地测试服务，运行 node tests/lab.mjs、node tests/season.mjs 和 node tests/studio.mjs。

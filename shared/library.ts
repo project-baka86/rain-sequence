@@ -38,7 +38,10 @@ export function createLibrary(songs: Song[], newVersion: number) {
     index: number,
     achievement: number,
     options: Partial<
-      Pick<Score, "fc" | "fs" | "dx" | "ra" | "time" | "ds" | "playCount">
+      Pick<
+        Score,
+        "fc" | "fs" | "dx" | "ra" | "time" | "timeSource" | "ds" | "playCount"
+      >
     > = {},
   ): Score {
     const chart = song.difficulties[type].find((d) => d.difficulty === index);
@@ -57,6 +60,7 @@ export function createLibrary(songs: Song[], newVersion: number) {
       fs: options.fs || "",
       ra: Math.floor(options.ra ?? rating(ds, achievement)),
       time: options.time,
+      timeSource: options.timeSource,
       playCount: options.playCount,
       isNew: chart.version >= newVersion && chart.version < newVersion + 1000,
     };
@@ -237,6 +241,13 @@ export function createLibrary(songs: Song[], newVersion: number) {
       playCount: Number.isSafeInteger(count) && count >= 0 ? count : undefined,
       fc: adx ? adxCombo(row) : award(row.fc, ["fc", "fcp", "ap", "app"]),
       fs: award(row.fs, ["sync", "fs", "fsp", "fsd", "fsdp"]),
+      timeSource: !Number.isFinite(Date.parse(time))
+        ? undefined
+        : (row.play_time ?? row.time) != null
+          ? "play"
+          : row.last_played_time != null
+            ? "last"
+            : "upload",
       time: Number.isFinite(Date.parse(time))
         ? new Date(time).toISOString()
         : undefined,
@@ -329,6 +340,7 @@ export function createLibrary(songs: Song[], newVersion: number) {
         format,
         adx: !!metadata,
         count: scores.length,
+        duplicates: items.length - scores.length,
         skipped: rows.length - items.length,
         failures,
         items: scores.slice(0, 3),

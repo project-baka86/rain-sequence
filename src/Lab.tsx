@@ -1,5 +1,14 @@
 import { useState } from "react";
-import { Tags, ListOrdered, Crosshair } from "lucide-react";
+import { Career } from "./Career";
+import { Season, Course } from "./Season";
+import {
+  CalendarRange,
+  Medal,
+  TrendingUpDown,
+  Tags,
+  ListOrdered,
+  Crosshair,
+} from "lucide-react";
 import { LabAliases } from "./LabAliases";
 import { LabCounts } from "./LabCounts";
 import { LabFocus, skills } from "./LabFocus";
@@ -48,6 +57,21 @@ const tools = [
   [Tags, "曲目别名", "查别名、提交提案与站内投票", "别名", "#316d98"],
   [ListOrdered, "游玩次数", "按曲目或谱面查看游玩排行", "pc50", "#8b59ab"],
   [Crosshair, "专项练习", "挑选六类谱面，对比同段成绩", "专项练习", "#1e8073"],
+  [
+    CalendarRange,
+    "舞萌生涯",
+    "出勤日历、成长曲线与里程碑",
+    "舞萌生涯",
+    "#b54d74",
+  ],
+  [
+    TrendingUpDown,
+    "版本模拟",
+    "历代定数、换代风险与补分目标",
+    "版本模拟",
+    "#3a70b7",
+  ],
+  [Medal, "段位模拟", "随机四曲，自定义生命与判定扣血", "随机段位", "#996521"],
 ] as const;
 const shortcuts: Record<string, string> = {
   底力分析: "strength",
@@ -62,6 +86,9 @@ const shortcuts: Record<string, string> = {
 };
 function command(text: string) {
   const t = normalize(text);
+  if (/^(舞萌生涯|出勤日历|成长曲线|个人里程碑)$/.test(t)) return 9;
+  if (/^(版本模拟|成绩诊断|换代风险)$/.test(t)) return 10;
+  if (/^(段位模拟|随机段位)$/.test(t)) return 11;
   if (
     /^(查别名|别名|添加别名|申请别名|曲目别名)/.test(t) ||
     /(有(?:什么|哪些)?别名|的别名)[?？]?$/.test(t)
@@ -73,7 +100,7 @@ function command(text: string) {
   if (/^(拟合|理想|谱师|寸止|锁血|合作|ap|fc)?(ab50|a50|b50|50)/.test(t))
     return 0;
   if (/^(随|给|来|随机点歌|四曲挑战)/.test(t)) return 2;
-  if (/^分数线/.test(t)) return 3;
+  if (/^(分数线|理论值计算)/.test(t)) return 3;
   if (/^猜/.test(t)) return 4;
   if (/^(今日出勤|日报|周报|月报|年度报告|年报)$/.test(t)) return 5;
   return 1;
@@ -159,7 +186,7 @@ export function Lab(props: ToolProps) {
     if (!v) return;
     set("");
     const tool = tools.find(([, name]) => name === v);
-    if (tool && v!=="猜歌") {
+    if (tool && v !== "猜歌") {
       location.hash = "lab?show=" + encodeURIComponent(tool[3]);
       return;
     }
@@ -200,6 +227,9 @@ export function Lab(props: ToolProps) {
     LabAliases,
     LabCounts,
     LabFocus,
+    Career,
+    Season,
+    Course,
   ][i];
   const TitleIcon = daily ? Orbit : tools[i][0];
   return (
@@ -321,6 +351,10 @@ export function Lab(props: ToolProps) {
             {[
               [
                 "成绩",
+                "舞萌生涯",
+                "版本模拟",
+                "换代风险",
+                "随机段位",
                 "pc50",
                 "pca50",
                 "紫14+b50",

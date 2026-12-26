@@ -2,6 +2,7 @@ import { usePrefs } from "./preferences";
 import { useState } from "react";
 import { ChartNoAxesColumn, RotateCw } from "lucide-react";
 import "./analysis.css";
+import "./pattern-heat.css";
 type Axis = { label: string; score: number };
 type Pattern = {
   label: string;
@@ -117,32 +118,109 @@ function Patterns({
 }) {
   const [type, choose] = useState(""),
     [chronological, sort] = useState(false);
-  const rows = items.filter((p) => !type || p.label === type);
+  const [focus, select] = useState<number | null>(null);
+  const filtered = items.filter((p) => !type || p.label === type);
+  const last = items.reduce(
+    (max, p) =>
+      Number.isSafeInteger(p.measure) ? Math.max(max, p.measure) : max,
+    0,
+  );
+  // The analysis feed has no song length. End the map at its final marked measure.
+  const first = items.some((p) => p.measure === 0) ? 0 : 1;
+  const span = last - first + 1;
+  const step = Math.max(1, Math.ceil(span / 32));
+  const groups = Array.from({ length: Math.ceil(span / step) }, (_, i) => ({
+    from: i * step + first,
+    to: Math.min(last, (i + 1) * step + first - 1),
+    count: 0,
+  }));
+  for (const p of filtered) {
+    const group = groups[Math.floor((p.measure - first) / step)];
+    if (group) group.count++;
+  }
+  const peak = Math.max(1, ...groups.map((g) => g.count));
+  const current = focus !== null ? groups[focus] : null;
+  const rows = filtered.filter(
+    (p) => !current || (p.measure >= current.from && p.measure <= current.to),
+  );
   if (chronological) rows.sort((a, b) => a.beat - b.beat);
+  const labels = new Map<string, number>();
+  for (const p of items) labels.set(p.label, (labels.get(p.label) || 0) + 1);
+  const tags = [...labels].sort((a, b) => b[1] - a[1]);
+  function filter(value: string) {
+    choose(value);
+    select(null);
+  }
+  const range = (from: number, to: number) =>
+    from === to ? String(from) : from + "–" + to;
   return (
     <>
-      {jump && rows.length > 0 && (
-        <div className="beatRail" aria-label="难点时间轴">
-          {rows.map((p, i) => (
-            <button
-              key={i}
-              title={p.label + " · " + p.beat}
-              aria-label={p.label + " 第 " + p.beat + " 拍"}
-              style={{
-                left:
-                  (96 * p.beat) / Math.max(1, ...items.map((x) => x.beat)) +
-                  "%",
-              }}
-              onClick={() => jump(p.beat)}
-            />
-          ))}
+      <div className="patternTags" aria-label="常见配置">
+        {tags.slice(0, 5).map(([name, count]) => (
+          <button
+            key={name}
+            aria-pressed={type === name}
+            onClick={() => filter(type === name ? "" : name)}
+          >
+            {name} × {count}
+          </button>
+        ))}
+      </div>
+      {!!groups.length && (
+        <div className="patternHeat">
+          <div>
+            <strong>难点热力图</strong>
+            <span>
+              {step} 小节 / 格 · 峰值 {peak} 处
+            </span>
+          </div>
+          <div className="heatCells" aria-label="按小节筛选难点">
+            {groups.map(({ from, to, count }, i) => {
+              const label =
+                "第 " + range(from, to) + " 小节 · " + count + " 处难点";
+              return (
+                <button
+                  key={i}
+                  title={label}
+                  aria-label={label}
+                  aria-pressed={focus === i}
+                  disabled={!count}
+                  style={{
+                    background: count
+                      ? "color-mix(in srgb, var(--accent) " +
+                        (20 + (80 * count) / peak) +
+                        "%, var(--card))"
+                      : "var(--line)",
+                    color: count / peak > 0.6 ? "var(--card)" : "var(--ink)",
+                  }}
+                  onClick={() => select(focus === i ? null : i)}
+                >
+                  {count || "·"}
+                </button>
+              );
+            })}
+          </div>
+          <div aria-live="polite">
+            {current ? (
+              <>
+                <span>
+                  第 {range(current.from, current.to)} 小节 · {rows.length} 处
+                </span>
+                <button onClick={() => select(null)}>清除区间</button>
+              </>
+            ) : (
+              <span>
+                第 {first}–{last} 小节 · 按标记次数着色，点击格子筛选
+              </span>
+            )}
+          </div>
         </div>
       )}
       <div className="patternOptions">
         <select
           aria-label="难点类型"
           value={type}
-          onChange={(e) => choose(e.target.value)}
+          onChange={(e) => filter(e.target.value)}
         >
           <option value="">全部难点 · {items.length}</option>
           {[...new Set(items.map((p) => p.label))].map((l) => (
@@ -158,12 +236,16 @@ function Patterns({
           {chronological ? "按小节 ↑" : "原始顺序"}
         </button>
       </div>
-      <div className="patternRows" key={type + chronological} tabIndex={0}>
+      <div
+        className="patternRows"
+        key={type + chronological + focus}
+        tabIndex={0}
+      >
         {rows.map((p, i) => (
           <article key={p.id || i}>
             <b>{p.label}</b> <span>第 {p.measure} 小节</span>
             <p>{p.details}</p>
-            {jump && (
+            {jump && Number.isFinite(p.beat) && (
               <button className="textButton" onClick={() => jump(p.beat)}>
                 定位练习 ›
               </button>
@@ -242,7 +324,11 @@ export function Report({
                 ["EX 音符", a.exCount],
                 [
                   "BPM",
-                  a.minBpm === a.maxBpm ? a.minBpm : a.minBpm + "–" + a.maxBpm,
+                  a.minBpm == null
+                    ? a.maxBpm
+                    : a.maxBpm == null || a.minBpm === a.maxBpm
+                      ? a.minBpm
+                      : a.minBpm + "–" + a.maxBpm,
                 ],
                 ["分拍变化", a.divisorChanges],
               ].map(

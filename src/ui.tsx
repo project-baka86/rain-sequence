@@ -59,7 +59,7 @@ export async function request<T>(
     throw Error("连接超时或网络不可用，请检查网络。");
   });
   const json = await res.json().catch(() => ({ error: "服务暂时无法访问。" }));
-  if (!res.ok || json.error) throw Error(json.error || "请求失败");
+  if (!res.ok || json?.error) throw Error(json?.error || "请求失败");
   if (showcase && path === "demo") {
     const p = json as import("../shared/model").Profile;
     const delta = Date.now() - Date.parse(p.updated);

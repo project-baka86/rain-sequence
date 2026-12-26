@@ -1,5 +1,7 @@
+import { checkpoint } from "./WorkspaceSync";
 import { lazy, Suspense } from "react";
 import { FlaskConical } from "lucide-react";
+const Space = lazy(() => import("./Space").then((m) => ({ default: m.Space })));
 const Lab = lazy(() => import("./Lab").then((m) => ({ default: m.Lab })));
 import { SiteBanner } from "./Community";
 import { AuthPage } from "./Auth";
@@ -64,6 +66,7 @@ const hashes = [
   "login",
   "register",
   "lab",
+  "space",
 ];
 const current = () =>
   Math.max(0, hashes.indexOf(location.hash.slice(1).split("?")[0]));
@@ -92,6 +95,7 @@ function App() {
   function update(patch: Partial<Prefs>) {
     const next = { ...prefs, ...patch };
     try {
+      if (patch.accent || patch.theme) checkpoint();
       localStorage.setItem("maipulse.preferences", JSON.stringify(next));
       localStorage.setItem("best", next.grid ? "grid" : "list");
       setPrefs(next);
@@ -107,7 +111,24 @@ function App() {
     return () => media.removeEventListener("change", sync);
   }, []);
   useLayoutEffect(() => {
-    document.documentElement.dataset.accent = prefs.accent;
+    const apply = () => {
+      const h = new Date().getHours();
+      document.documentElement.dataset.accent =
+        prefs.accent === "auto"
+          ? h < 6
+            ? "violet"
+            : h < 12
+              ? "teal"
+              : h < 18
+                ? "blue"
+                : "rose"
+          : prefs.accent;
+    };
+    apply();
+    if (prefs.accent === "auto") {
+      const timer = setInterval(apply, 60000);
+      return () => clearInterval(timer);
+    }
   }, [prefs.accent]);
   const [profile, display] = useState<Profile>(),
     [source, choose] = useState<Source>(
@@ -190,6 +211,64 @@ function App() {
     setFilter(show);
     window.scrollTo({ top: 0, behavior: "instant" });
   };
+  useEffect(() => {
+    if (
+      page > 3 ||
+      modal ||
+      detail ||
+      busy ||
+      !matchMedia("(pointer: coarse)").matches
+    )
+      return;
+    let start: Touch | undefined;
+    function begin(e: TouchEvent) {
+      start = undefined;
+      if (
+        e.touches.length !== 1 ||
+        !(e.target instanceof Element) ||
+        !e.target.closest("main") ||
+        e.target.closest(
+          "button,a,input,textarea,select,dialog,summary,canvas,svg,[role=slider],[role=button]",
+        )
+      )
+        return;
+      for (
+        let el: Element | null = e.target;
+        el && el !== document.body;
+        el = el.parentElement
+      )
+        if (
+          el.scrollWidth > el.clientWidth + 2 &&
+          /scroll|auto/.test(getComputedStyle(el).overflowX)
+        )
+          return;
+      const t = e.touches[0];
+      if (t.clientX > 32 && t.clientX < innerWidth - 32) start = t;
+    }
+    function end(e: TouchEvent) {
+      const t = e.changedTouches[0],
+        s = start;
+      start = undefined;
+      if (
+        !s ||
+        !t ||
+        t.identifier !== s.identifier ||
+        document.querySelector("dialog[open]")
+      )
+        return;
+      const dx = t.clientX - s.clientX;
+      if (Math.abs(dx) > 100 && Math.abs(t.clientY - s.clientY) < 40) {
+        const next = page - Math.sign(dx);
+        if (next >= 0 && next < 4) go(next);
+      }
+    }
+    window.addEventListener("touchstart", begin, { passive: true });
+    window.addEventListener("touchend", end);
+    return () => {
+      window.removeEventListener("touchstart", begin);
+      window.removeEventListener("touchend", end);
+    };
+  }, [page, modal, detail, busy]);
   function present(p: Profile, stay = false) {
     if (p.source !== "demo") viewed.set(p.source, p);
     display(p);
@@ -421,6 +500,7 @@ function App() {
       ? saved.filter((v) => v !== id)
       : [id, ...saved];
     try {
+      checkpoint();
       localStorage.setItem("favorites", JSON.stringify(list));
       save(list);
       notify(list.includes(id) ? "已加入练习清单" : "已取消收藏");
@@ -435,6 +515,14 @@ function App() {
     window.addEventListener("storage", sync);
     return () => window.removeEventListener("storage", sync);
   }, []);
+  if (page === 9)
+    return (
+      <Preferences.Provider value={prefs}>
+        <Suspense fallback={<p>正在加载玩家空间…</p>}>
+          <Space token={filter} />
+        </Suspense>
+      </Preferences.Provider>
+    );
   if (page === 6 || page === 7)
     return (
       <MotionConfig reducedMotion={less ? "always" : "user"}>

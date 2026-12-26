@@ -124,6 +124,12 @@ for (const r of ot.songs)
       ids.set(k, set);
     }
 const versions = m.versions.map((v: any) => v.version);
+writeFileSync(
+  "shared/editions.ts",
+  "export const editions: string[] = " +
+    JSON.stringify(versions, null, 2) +
+    ";\n",
+);
 const temporary = new Map<string, number>();
 for (const song of m.songs) {
   for (const d of song.sheets) {
@@ -190,6 +196,11 @@ for (const song of m.songs) {
     const n = d.noteCounts;
     if (!existing.notes && n && n.total > 0)
       existing.notes = [n.tap, n.hold, n.slide, n.touch ?? 0, n.break];
+    existing.editions = versions.map((v: string) => {
+      const n = d.multiverInternalLevelValue?.[v];
+      return Number.isFinite(n) && n > 0 ? n : null;
+    });
+    if (!existing.editions?.some(Boolean)) delete existing.editions;
     const history: [string, number][] = [];
     for (const version of versions) {
       const value = d.multiverInternalLevelValue?.[version];

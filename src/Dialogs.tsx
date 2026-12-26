@@ -263,6 +263,9 @@ export function Upload({
               <small>
                 {preview.format} · 可导入 {preview.count} 张谱面 · 跳过{" "}
                 {preview.skipped} 条
+                {preview.duplicates
+                  ? " · 同谱重复 " + preview.duplicates + " 条，已合并取最佳"
+                  : ""}
               </small>
             </div>
             <button className="textButton" disabled={busy} onClick={reset}>
