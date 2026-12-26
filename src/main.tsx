@@ -3,7 +3,7 @@ import { FlaskConical } from "lucide-react";
 const Lab = lazy(() => import("./Lab").then((m) => ({ default: m.Lab })));
 import { SiteBanner } from "./Community";
 import { AuthPage } from "./Auth";
-import { useState, useEffect, useRef, useLayoutEffect } from "react";
+import { useState, useEffect, useRef, useLayoutEffect, useMemo } from "react";
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
 import { AnimatePresence, motion, MotionConfig } from "motion/react";
@@ -117,9 +117,54 @@ function App() {
           ? "local"
           : "lxns",
     );
-  const [catalog, load] = useState<Song[]>([]),
+  const [baseCatalog, load] = useState<Song[]>([]),
     [canCode, enable] = useState(false),
     [saved, save] = useState(favorites);
+  const [aliases, setAliases] = useState(new Map<number, string[]>());
+  useEffect(() => {
+    if (showcase) return;
+    let generation = 0;
+    async function sync() {
+      const current = ++generation;
+      try {
+        const data = await request<{
+          rows: { accepted: boolean; songId: number; alias: string }[];
+        }>("aliases");
+        if (current !== generation) return;
+        const next = new Map<number, string[]>();
+        for (const row of data.rows)
+          if (row.accepted)
+            next.set(row.songId, [...(next.get(row.songId) || []), row.alias]);
+        setAliases(next);
+      } catch {
+        /* Built-in aliases remain available offline. */
+      }
+    }
+    void sync();
+    window.addEventListener("aliases-changed", sync);
+    window.addEventListener("focus", sync);
+    return () => {
+      generation++;
+      window.removeEventListener("aliases-changed", sync);
+      window.removeEventListener("focus", sync);
+    };
+  }, []);
+  const catalog = useMemo(
+    () =>
+      aliases.size
+        ? baseCatalog.map((s) =>
+            aliases.has(s.id)
+              ? {
+                  ...s,
+                  aliases: [
+                    ...new Set([...(s.aliases || []), ...aliases.get(s.id)!]),
+                  ],
+                }
+              : s,
+          )
+        : baseCatalog,
+    [baseCatalog, aliases],
+  );
   const [modal, open] = useState(""),
     [detail, inspect] = useState<Details>(),
     [message, toast] = useState(""),

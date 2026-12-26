@@ -47,6 +47,10 @@ try {
   await p.setViewportSize({ width: 360, height: 800 });
   for (const [q, sel] of [
     ["紫14+", ".labFind .labOpen"],
+    ["查别名 47", ".aliasPanel .aliasIdentity"],
+    ["读谱练习", ".focusEntry"],
+    ["pc50", ".countBoard"],
+    ["pca50", ".countBoard"],
     ["随个DX14", ".labSong"],
     ["分数线 14.5", ".labNotes"],
     ["猜曲绘", ".quizOptions"],

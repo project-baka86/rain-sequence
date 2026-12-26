@@ -1,3 +1,4 @@
+import { registerAliases } from "./aliases.ts";
 import { upstream } from "./services.ts";
 import express from "express";
 import type { Express, Request, RequestHandler } from "express";
@@ -65,6 +66,7 @@ DELETE FROM sessions WHERE account IN (SELECT id FROM member WHERE blocked=1);`)
     captcha: env.TURNSTILE_SITE_KEY || "",
   });
   const json = express.json({ limit: "5kb" });
+  registerAliases(app, db, identity, admin, throttle);
   // Reply threads are one level deep. Each indexed lookup reads a bounded page.
   const impressions = "/api/impressions/:id/:type/:index";
   function chartKey(req: Request) {

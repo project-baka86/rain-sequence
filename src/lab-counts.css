@@ -1,0 +1,73 @@
+.countBoard .plus button:disabled {
+  opacity: 0.55;
+}
+.countBoard section h3 {
+  color: var(--accent);
+  font-size: 15px;
+  margin: 20px 0 8px;
+}
+.countEntry {
+  border-top: 1px solid var(--line);
+  padding: 10px 0;
+}
+.countEntry .countMain {
+  display: grid;
+  grid-template-columns: 20px 42px minmax(0, 1fr) auto;
+  align-items: center;
+  width: 100%;
+  gap: 9px;
+  text-align: left;
+}
+.countMain .cover {
+  width: 42px;
+  height: 42px;
+}
+.countMain strong,
+.countMain small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: 1.6;
+}
+.countMain strong {
+  font-size: 14px;
+  color: var(--ink);
+}
+.countMain small {
+  font-size: 12px;
+  color: var(--sub);
+}
+.countMain b {
+  font-size: 13px;
+  color: var(--accent);
+  overflow-wrap: anywhere;
+  max-width: 95px;
+}
+.countEntry details {
+  color: var(--sub);
+  font-size: 13px;
+  margin: 8px 0 0 28px;
+}
+.countEntry details summary {
+  cursor: pointer;
+}
+.countEntry details button {
+  display: block;
+  text-align: left;
+  color: var(--accent);
+  min-height: 36px;
+}
+.countBar,
+.countBar i {
+  display: block;
+  border-radius: 4px;
+  height: 4px;
+}
+.countBar {
+  margin-top: 5px;
+  background: var(--line);
+}
+.countBar i {
+  background: var(--accent);
+}

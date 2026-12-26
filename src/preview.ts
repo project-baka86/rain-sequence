@@ -130,6 +130,7 @@ export function exportProfile(p: Profile) {
     fc: s.fc,
     fs: s.fs,
     play_time: s.time,
+    play_count: s.playCount,
   }));
   const a = document.createElement("a");
   a.href = URL.createObjectURL(

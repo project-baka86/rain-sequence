@@ -1,3 +1,26 @@
+.focusSelect {
+  display: grid;
+  grid-template-columns: 2fr 3fr;
+  gap: 10px;
+}
+.focusEntry {
+  padding: 8px 0 14px;
+  border-top: 1px solid var(--line);
+}
+.labPage .focusEntry .labSong {
+  border: 0;
+}
+.focusStats {
+  display: flex;
+  gap: 6px 15px;
+  flex-wrap: wrap;
+  color: var(--sub);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.focusStats b {
+  color: var(--accent);
+}
 .labCommand,
 .labTitle,
 .labChips,

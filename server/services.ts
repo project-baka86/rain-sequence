@@ -220,12 +220,13 @@ export async function queryDf(
       "公开查询展示水鱼返回的 Best 50。查询自己的全部成绩请使用成绩导入 Token。",
   });
 }
-export function exportRows(rows: Score[]) {
+export function exportRows(rows: Score[], local = true) {
   return rows.map((s) => ({
     id: s.id,
     type: s.type,
     level_index: s.index,
     achievements: s.achievement,
+    ...(local && s.playCount != null ? { play_count: s.playCount } : {}),
     dx_score: s.dx,
     fc: s.fc || null,
     fs: s.fs || null,
@@ -243,7 +244,7 @@ export async function submit(
       bearer
         ? { Authorization: "Bearer " + token }
         : tokenHeader("X-User-Token", token),
-      { scores: exportRows(rows) },
+      { scores: exportRows(rows, false) },
       true,
     );
     return Array.isArray(changes)

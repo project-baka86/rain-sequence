@@ -149,7 +149,7 @@ function CacheInfo() {
           </p>
         </details>
       </div>
-      <p>maiPulse 1.6 · {showcase ? "静态预览" : "完整服务"}</p>
+      <p>maiPulse 1.7 · {showcase ? "静态预览" : "完整服务"}</p>
     </>
   );
 }

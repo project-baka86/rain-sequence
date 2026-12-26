@@ -35,6 +35,7 @@ export type Score = {
   fs: string;
   ra: number;
   time?: string;
+  playCount?: number;
   isNew: boolean;
 };
 export type Point = { date: string; total: number };

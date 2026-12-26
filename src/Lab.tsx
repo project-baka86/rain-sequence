@@ -1,4 +1,8 @@
 import { useState } from "react";
+import { Tags, ListOrdered, Crosshair } from "lucide-react";
+import { LabAliases } from "./LabAliases";
+import { LabCounts } from "./LabCounts";
+import { LabFocus, skills } from "./LabFocus";
 import {
   ArrowLeft,
   ArrowUpRight,
@@ -41,6 +45,9 @@ const tools = [
   [Calc, "分数线", "Rating 对照、单曲容错与 DX 星数", "分数线", "#bb5b25"],
   [Images, "猜歌", "看局部曲绘或根据文字线索作答", "猜曲绘", "#c44773"],
   [CalendarDays, "出勤报告", "查看日、周、月和年度成绩", "周报", "#127db2"],
+  [Tags, "曲目别名", "查别名、提交提案与站内投票", "别名", "#316d98"],
+  [ListOrdered, "游玩次数", "按曲目或谱面查看游玩排行", "pc50", "#8b59ab"],
+  [Crosshair, "专项练习", "挑选六类谱面，对比同段成绩", "专项练习", "#1e8073"],
 ] as const;
 const shortcuts: Record<string, string> = {
   底力分析: "strength",
@@ -55,6 +62,13 @@ const shortcuts: Record<string, string> = {
 };
 function command(text: string) {
   const t = normalize(text);
+  if (
+    /^(查别名|别名|添加别名|申请别名|曲目别名)/.test(t) ||
+    /(有(?:什么|哪些)?别名|的别名)[?？]?$/.test(t)
+  )
+    return 6;
+  if (/^(pc50|pca50|游玩次数|游玩次数榜)$/.test(t)) return 7;
+  if (t === "专项练习" || skills.some((x) => t === x + "练习")) return 8;
   if (filterCommand(t)) return 0;
   if (/^(拟合|理想|谱师|寸止|锁血|合作|ap|fc)?(ab50|a50|b50|50)/.test(t))
     return 0;
@@ -102,9 +116,53 @@ function Daily({ p, catalog, inspect }: ToolProps) {
 export function Lab(props: ToolProps) {
   const { initial, catalog } = props;
   const [q, set] = useState("");
+  const suggestions = normalize(q)
+    ? [
+        ...new Set(
+          [
+            ...tools.flatMap(([, name, , value]) =>
+              [name, value].some((x) => normalize(x).includes(normalize(q)))
+                ? [value]
+                : [],
+            ),
+            ...Object.keys(shortcuts),
+            ...skills.map((s) => s + "练习"),
+            "拟合b50",
+            "理想b50",
+            "寸止b50",
+            "锁血b50",
+            "合作b50",
+            "pc50",
+            "pca50",
+            "查别名",
+            "别名投票",
+            "历代定数",
+            "今日舞萌",
+            "四曲挑战",
+            "日报",
+            "周报",
+            "月报",
+            "年报",
+          ].filter(
+            (v) =>
+              normalize(v).includes(normalize(q)) ||
+              tools.some(
+                ([, name, , value]) =>
+                  value === v && normalize(name).includes(normalize(q)),
+              ),
+          ),
+        ),
+      ].slice(0, 6)
+    : [];
   function submit(raw: string) {
     const v = raw.trim().normalize("NFKC");
     if (!v) return;
+    set("");
+    const tool = tools.find(([, name]) => name === v);
+    if (tool && v!=="猜歌") {
+      location.hash = "lab?show=" + encodeURIComponent(tool[3]);
+      return;
+    }
     const level = normalize(v).match(
       /^(\d{1,2}\+?)(sss\+?|ss|s|ap|fc|fdx)?(?:完成表|进度)$/,
     );
@@ -132,7 +190,17 @@ export function Lab(props: ToolProps) {
   const gain = normalize(initial).match(
     /^我要在(\d{1,2}\+?)上(?:加|\+)?(\d{1,4})分$/,
   );
-  const Active = [LabRank, LabSearch, Roulette, Calculator, LabQuiz][i];
+  const Active = [
+    LabRank,
+    LabSearch,
+    Roulette,
+    Calculator,
+    LabQuiz,
+    Reports,
+    LabAliases,
+    LabCounts,
+    LabFocus,
+  ][i];
   const TitleIcon = daily ? Orbit : tools[i][0];
   return (
     <div className="labPage">
@@ -155,6 +223,15 @@ export function Lab(props: ToolProps) {
           <SendHorizontal size={18} />
         </button>
       </form>
+      {!!suggestions.length && (
+        <div className="labChips" aria-label="指令建议">
+          {suggestions.map((v) => (
+            <button key={v} onClick={() => submit(v)}>
+              {v}
+            </button>
+          ))}
+        </div>
+      )}
       {initial ? (
         <section className="card labPanel">
           <div className="labTitle">
@@ -193,26 +270,28 @@ export function Lab(props: ToolProps) {
               }
             />
           ) : (
-            <Active {...props} />
+            <Active key={initial} {...props} />
           )}
         </section>
       ) : (
         <>
-          <div className="labChips">
-            {[
-              "今日舞萌",
-              "紫14+",
-              "随个DX14",
-              "寸止b50 100",
-              "谱师 はっぴー",
-              "猜曲绘",
-              "月报",
-            ].map((x) => (
-              <button key={x} onClick={() => submit(x)}>
-                {x}
-              </button>
-            ))}
-          </div>
+          {!suggestions.length && (
+            <div className="labChips">
+              {[
+                "今日舞萌",
+                "紫14+",
+                "随个DX14",
+                "寸止b50 100",
+                "历代定数",
+                "猜曲绘",
+                "月报",
+              ].map((x) => (
+                <button key={x} onClick={() => submit(x)}>
+                  {x}
+                </button>
+              ))}
+            </div>
+          )}
           <div className="labDeck">
             {tools.map(([Icon, title, desc, value, hue]) => (
               <a
@@ -242,6 +321,8 @@ export function Lab(props: ToolProps) {
             {[
               [
                 "成绩",
+                "pc50",
+                "pca50",
                 "紫14+b50",
                 "难度a50 13.5",
                 "a50",
@@ -254,6 +335,7 @@ export function Lab(props: ToolProps) {
               ],
               [
                 "曲库",
+                "查别名 47",
                 "id 47",
                 "查歌 星",
                 "曲师 t+pazolite",
@@ -267,6 +349,8 @@ export function Lab(props: ToolProps) {
               ],
               [
                 "练习",
+                "读谱练习",
+                "体力练习",
                 "我要在14上加30分",
                 "分数线 14.5",
                 "四曲挑战",

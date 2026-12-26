@@ -1,4 +1,4 @@
-# maiPulse 1.6 开发者指南
+# maiPulse 1.7 开发者指南
 
 这份指南对应 React + TypeScript 前端和 Node.js + Express + SQLite 服务。先跑通示例，再按需接入落雪和水鱼。仓库自带曲库快照，首次启动不需要机器人、第三方密钥或曲库下载。
 
@@ -290,7 +290,25 @@ curl -fsS -H "Authorization: Bearer $MAI_KEY" https://mai.example.com/api/v1/sco
 
 测试使用 npm test，覆盖模拟邮件、Turnstile、关系权限、上传隔离和收益计算。浏览器回归使用 APP 指向隔离生产构建，运行 tests/browser.mjs、practice.mjs、settings.mjs、auth.mjs、filters.mjs、mobile-scores.mjs 和 pwa.mjs。不要在真实用户库运行写入测试。
 
-## 18. 实验室与插件功能移植
+## 18. 别名、游玩次数与专项练习
+
+完整版首次启动在账号库中创建 alias_proposals 与 alias_votes。GET /api/aliases 返回 logged 和 rows。登录后可向同一路径 POST JSON，使用站内会话和 X-Mai-Client 请求头。
+
+| 操作 | 请求体 |
+| --- | --- |
+| 提案 | `{"action":"propose","songId":47,"alias":"示例名称"}` |
+| 投票或撤票 | `{"action":"vote","id":12}` |
+| 删除本人提案或管理员删除 | `{"action":"delete","id":12}` |
+
+每个账号每案一票，作者默认投票。至少三张有效票时 accepted 为真。客户端在应用启动、窗口重新获得焦点以及投票变动后刷新，按曲目 ID 合并进内存曲库。封禁用户的提案与投票不计入。静态预览仅保留内置别名。
+
+累计次数通过 play_count、playCount 或 pc 读取，也支持 userMusicDetailList 机台明细。按谱面合并时保留最大累计值，本站 JSON 导出使用 play_count。对查分服务的上传不增加该字段。近期榜仅统计 recent，同谱同时间去重。
+
+专项练习使用 CRITLOG 快照，选取对应轴值至少为 1 且有投票的谱面，按轴值与票数降序。个人样本至少 35 张才默认选择相对弱项。缺少同 Rating 段数据时不计算差距。
+
+使用临时本地数据库运行 APP=http://localhost:3148 node tests/alias-ui.mjs。该测试创建三个账号，验证用户提案通过投票后可以搜到曲目。
+
+## 19. 实验室与插件功能移植
 
 路由为 `/#lab`。命令参数使用 `#lab?show=` 加 encodeURIComponent 的结果，例如 `/#lab?show=ap50`。加号编码成 %2B。入口 src/Lab.tsx 按需加载。客户端只做命令解析和站内跳转，未知指令作为曲名搜索，不执行代码。README.md 收录可用命令。
 

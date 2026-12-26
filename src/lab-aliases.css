@@ -1,0 +1,154 @@
+.aliasPanel {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  color: var(--sub);
+}
+.aliasPanel h3 {
+  margin: 18px 0 9px;
+  font-size: 15px;
+  color: var(--ink);
+}
+.aliasPanel p {
+  font-size: 13px;
+  line-height: 1.65;
+  margin: 10px 0;
+}
+.aliasHead,
+.aliasPick,
+.aliasIdentity,
+.aliasTags,
+.aliasPanel form,
+.aliasBallot,
+.aliasButtons,
+.aliasConfirm {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.aliasHead,
+.aliasBallot,
+.aliasConfirm,
+.aliasTags {
+  flex-wrap: wrap;
+}
+.aliasHead,
+.aliasBallot {
+  justify-content: space-between;
+}
+.aliasPanel .aliasPill,
+.aliasTags span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 40px;
+  padding: 6px 12px;
+  background: var(--tonal);
+  color: var(--deep);
+  border-radius: 24px;
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 650;
+}
+.aliasTags span {
+  font-size: 14px;
+  min-height: 32px;
+  max-width: 100%;
+  display: block;
+}
+.aliasPanel .aliasPill[aria-pressed="true"],
+.aliasPanel form button:not(:disabled) {
+  background: var(--primary);
+  color: white;
+}
+.aliasPanel button:disabled {
+  opacity: 0.58;
+}
+.aliasPick,
+.aliasIdentity {
+  width: 100%;
+  text-align: left;
+  padding: 8px;
+  border-radius: 15px;
+  gap: 12px;
+}
+.aliasPick:hover,
+.aliasIdentity,
+.aliasBallot {
+  background: var(--soft);
+}
+.aliasIdentity {
+  margin-top: 12px;
+  padding: 12px;
+}
+.aliasPanel .cover {
+  width: 46px;
+  height: 46px;
+  flex: none;
+}
+.aliasPanel .aliasIdentity .cover {
+  width: 58px;
+  height: 58px;
+}
+.aliasPanel b,
+.aliasPanel strong {
+  display: block;
+  color: var(--ink);
+  font-size: 15px;
+}
+.aliasPanel small {
+  display: block;
+  font-size: 12px;
+  color: var(--sub);
+  margin-top: 3px;
+}
+.aliasPick span:not(.cover),
+.aliasIdentity span:not(.cover),
+.aliasPanel form input {
+  min-width: 0;
+  flex: 1;
+}
+.aliasPick svg {
+  flex: none;
+}
+.aliasPanel form {
+  margin: 14px 0 0;
+}
+.aliasPanel form input {
+  width: 100%;
+  font-size: 16px;
+  padding: 10px 12px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  color: var(--ink);
+}
+.aliasBallot {
+  padding: 12px;
+  border-radius: 16px;
+  margin: 10px 0;
+}
+.aliasBallot > div:first-child {
+  flex: 1 1 115px;
+  min-width: 0;
+}
+.aliasPanel .aliasRef {
+  display: block;
+  text-align: left;
+  font-size: 13px;
+  color: var(--accent);
+  font-weight: 650;
+  margin-bottom: 4px;
+}
+.aliasButtons {
+  gap: 5px;
+}
+.aliasConfirm {
+  flex-basis: 100%;
+  font-size: 13px;
+}
+.aliasConfirm button:last-child {
+  background: #ffe8e9;
+  color: #a12b34;
+}

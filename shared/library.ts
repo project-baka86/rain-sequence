@@ -38,7 +38,7 @@ export function createLibrary(songs: Song[], newVersion: number) {
     index: number,
     achievement: number,
     options: Partial<
-      Pick<Score, "fc" | "fs" | "dx" | "ra" | "time" | "ds">
+      Pick<Score, "fc" | "fs" | "dx" | "ra" | "time" | "ds" | "playCount">
     > = {},
   ): Score {
     const chart = song.difficulties[type].find((d) => d.difficulty === index);
@@ -57,6 +57,7 @@ export function createLibrary(songs: Song[], newVersion: number) {
       fs: options.fs || "",
       ra: Math.floor(options.ra ?? rating(ds, achievement)),
       time: options.time,
+      playCount: options.playCount,
       isNew: chart.version >= newVersion && chart.version < newVersion + 1000,
     };
   }
@@ -74,6 +75,11 @@ export function createLibrary(songs: Song[], newVersion: number) {
         order.indexOf(a) > order.indexOf(b) ? a : b;
       unique.set(key, {
         ...best,
+        // Cumulative counters can recur across uploads. Never add snapshots.
+        playCount:
+          s.playCount == null
+            ? prev.playCount
+            : Math.max(s.playCount, prev.playCount ?? 0),
         dx: Math.max(s.dx, prev.dx),
         fc: higher(prev.fc, s.fc, ["fc", "fcp", "ap", "app"]),
         fs: higher(prev.fs, s.fs, ["sync", "fs", "fsp", "fsd", "fsdp"]),
@@ -148,6 +154,27 @@ export function createLibrary(songs: Song[], newVersion: number) {
     return value;
   }
   function readScore(row: Row, adx = false, remote = false) {
+    if (
+      row.musicId != null &&
+      row.level != null &&
+      row.achievement != null &&
+      row.playCount != null &&
+      row.level_index == null
+    ) {
+      // Cabinet exports use ten-thousandths of a percentage point.
+      const id = num(row.musicId);
+      row = {
+        ...row,
+        id,
+        type:
+          id > 10000 && id < 20000 ? "dx" : id < 10000 ? "standard" : row.type,
+        index: row.level,
+        achievements: num(row.achievement) / 10000,
+        dx: row.deluxscoreMax ?? 0,
+        fc: ["", "fc", "fcp", "ap", "app"][num(row.comboStatus)] ?? "",
+        fs: ["", "fs", "fsp", "fsd", "fsdp", "sync"][num(row.syncStatus)] ?? "",
+      };
+    }
     const { name, type: hint } = marker(
       String(row.song_name ?? row.title ?? ""),
     );
@@ -202,10 +229,12 @@ export function createLibrary(songs: Song[], newVersion: number) {
         row.upload_time ??
         "",
     );
+    const count = num(row.play_count ?? row.playCount ?? row.pc);
     const ra = num(row.ra ?? row.dx_rating),
       ds = num(row.ds);
     return makeScore(song, type, index, Math.round(value * 1e4) / 1e4, {
       dx,
+      playCount: Number.isSafeInteger(count) && count >= 0 ? count : undefined,
       fc: adx ? adxCombo(row) : award(row.fc, ["fc", "fcp", "ap", "app"]),
       fs: award(row.fs, ["sync", "fs", "fsp", "fsd", "fsdp"]),
       time: Number.isFinite(Date.parse(time))
@@ -223,11 +252,17 @@ export function createLibrary(songs: Song[], newVersion: number) {
       object(payload) && object(payload.level_metadata)
         ? payload.level_metadata
         : undefined;
+    const cabinet =
+      object(payload) &&
+      (Array.isArray(payload.userMusicDetailList) ||
+        Array.isArray(payload.userMusicList));
     const format = metadata
       ? "AstroDX cache"
-      : object(payload) && Array.isArray(payload.records)
-        ? "水鱼 JSON"
-        : "成绩 JSON";
+      : cabinet
+        ? "机台明细 JSON"
+        : object(payload) && Array.isArray(payload.records)
+          ? "水鱼 JSON"
+          : "成绩 JSON";
     const rows: Row[] = [];
     if (metadata) {
       for (const entry of Object.values(metadata)) {
@@ -241,6 +276,7 @@ export function createLibrary(songs: Song[], newVersion: number) {
             continue;
           rows.push({
             ...d.stats,
+            playCount: d.stats.playCount ?? d.playCount,
             title: entry.title,
             index: num(d.id) - 2,
             value: d.value,
@@ -251,11 +287,20 @@ export function createLibrary(songs: Song[], newVersion: number) {
       const array = Array.isArray(payload)
         ? payload
         : object(payload)
-          ? (payload.scores ?? payload.records ?? payload.data)
+          ? (payload.scores ??
+            payload.records ??
+            payload.userMusicDetailList ??
+            payload.userMusicList ??
+            payload.data)
           : null;
       if (!Array.isArray(array))
         throw new InputError("没有找到成绩列表，请查看格式示例。");
-      for (const row of array) rows.push(object(row) ? row : {});
+      for (const row of array) {
+        if (object(row) && Array.isArray(row.userMusicDetailList)) {
+          for (const d of row.userMusicDetailList)
+            rows.push(object(d) ? d : {});
+        } else rows.push(object(row) ? row : {});
+      }
     }
     if (!rows.length) throw new InputError("文件中没有游玩成绩。");
     if (rows.length > 20000)
