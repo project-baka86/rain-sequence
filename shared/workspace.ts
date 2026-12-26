@@ -15,7 +15,7 @@ export function workspace(input: unknown): Workspace | undefined {
     ) ||
     typeof dashboard !== "string" ||
     !/^[01]{5}$/.test(dashboard) ||
-    !["blue", "rose", "teal", "violet", "auto"].includes(accent) ||
+    !["blue", "rose", "teal", "violet", "auto", "dragon"].includes(accent) ||
     !["system", "light", "dark"].includes(theme)
   )
     return;

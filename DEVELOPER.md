@@ -356,3 +356,13 @@ curl -fsS -H "Authorization: Bearer $MAI_KEY" https://mai.example.com/api/v1/sco
 | /api/workspace | save、read、delete | 每个账号一份配置，保存时 data 仅取 theme、accent、dashboard、favorites。无副本时返回 JSON null |
 
 启动时自动建表。升级前按 DEPLOY.md 备份，恢复副本时分享链接与会话一起失效。静态版不提供站内社交或配置云同步。使用隔离数据目录运行 npm test、npm run build、npm run build:preview，再将 APP 指向本地测试服务，运行 node tests/lab.mjs、node tests/season.mjs 和 node tests/studio.mjs。
+
+## 21. 节奏时间轴与练习诊断
+
+`src/timeline.ts` 用谱面引擎解析后的毫秒事件减去含首拍偏移的前置小节时间，输出与播放器同源的秒数。`shared/research.ts` 的 rhythm 将整首按时长向上取整切成等宽时间窗，最多 100 格。密度为起点数量除以窗口秒数，长押尾和播放区间外事件不计。同刻事件各计一次。显示值始终按原速计算。最后一格包含播放结束时的游标。
+
+`src/Scope.tsx` 使用播放器的同一时间状态绘制游标、当前格、已播放区域和读数。高亮只在跨格时更新，进度可点击、拖动或通过键盘调整。相同峰值取第一格。研究室使用 profileSegments 按用户选择的秒数分段，末尾不足一秒并入前段，按实际秒数归一化。两个视图的窗口长度可能不同，因此峰值位置可能不同。
+
+`shared/planner.ts` 的 axisEvidence 使用雷达图同一组有效样本，只统计所选轴值至少 1 的成绩。按同 Rating 段中位数减去个人达成率升序排列正差值，给出最多三个目标。相同谱面可覆盖多个方向。定数表沿用本站曲库，牌子完成度仅供参考，连击和同步攻略顺序用达成率近似。
+
+本地构建后，将 APP 指向隔离的测试服务，依次运行 node tests/rhythm.mjs、node tests/drills.mjs、node tests/goal.mjs、node tests/studio.mjs。节奏测试使用合成的 20 秒与两分钟以上的谱面，拦截外部资源，可设置 CAPTURE 为截图目录。运行 npm test 覆盖时间窗边界、空拍、长押、定数表和诊断逻辑。

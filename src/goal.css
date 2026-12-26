@@ -1,0 +1,125 @@
+.goalGrid {
+  margin: 12px auto;
+  min-width: 0;
+}
+.goalTabs,
+.goalLegend {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 10px 0;
+}
+.goalTabs button,
+.goalLegend span {
+  border-radius: 20px;
+  padding: 8px 12px;
+  font-weight: 650;
+  font-size: 12px;
+  background: var(--soft);
+  color: var(--sub);
+}
+.goalTabs button {
+  min-height: 36px;
+}
+.goalTabs button[aria-pressed="true"],
+.goalTabs button:hover {
+  background: var(--tonal);
+  color: var(--deep);
+}
+.goalLegend span {
+  padding: 4px 9px;
+}
+.goalBand {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr);
+  align-items: start;
+  gap: 6px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+.goalBand > b {
+  font-size: 14px;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+.goalBand > div {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(74px, 100%), 1fr));
+  gap: 6px;
+}
+.goalGrid [data-ink="violet"] {
+  --tint: #9857da;
+}
+.goalGrid [data-ink="sky"] {
+  --tint: #128bc8;
+}
+.goalGrid [data-ink="jade"] {
+  --tint: #14a177;
+}
+.goalGrid [data-ink="rose"] {
+  --tint: #cf5278;
+}
+.goalGrid [data-ink="gold"] {
+  --tint: #e7a322;
+}
+.goalGrid [data-ink="muted"] {
+  --tint: #8a95a7;
+}
+.goalGrid [data-ink="empty"] {
+  --tint: var(--line);
+}
+.goalGrid [data-ink] {
+  background: color-mix(in srgb, var(--tint) 19%, var(--card));
+  color: var(--ink);
+  border: 1px solid color-mix(in srgb, var(--tint) 56%, transparent);
+}
+.goalBand button {
+  grid-template-columns: minmax(0, 1fr);
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  border-radius: 13px;
+  min-width: 0;
+  padding: 5px;
+  transition: transform 0.2s var(--ease);
+}
+.goalBand button:hover {
+  transform: translateY(-2px);
+}
+.goalBand button > .cover {
+  width: 40px;
+  height: 40px;
+  border-radius: 9px;
+}
+.goalBand em,
+.goalBand button > span:last-child {
+  max-width: 100%;
+  font-size: 11px;
+  font-style: normal;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.goalBand em {
+  font-weight: 800;
+  letter-spacing: -0.025em;
+}
+.goalRoute {
+  border-radius: 16px;
+  background: var(--soft);
+  padding: 12px;
+  margin: 10px 0;
+}
+.goalRoute .practiceRow {
+  border: 0;
+  padding: 6px 0;
+}
+.goalRoute .practiceRow small,
+.goalList small {
+  overflow-wrap: anywhere;
+}
+.goalRoute > strong {
+  font-size: 13px;
+  color: var(--accent);
+}

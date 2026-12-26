@@ -73,7 +73,9 @@ export function PlayLink({
     </a>
   );
 }
-import { Report, NoAnalysis, type Analysis } from "./Analysis";
+import type { Jump } from "./Scope";
+import type { DensitySource } from "../shared/research";
+import { Research, Report, NoAnalysis, type Analysis } from "./Analysis";
 export function Breakdown({
   chart,
   jump,
@@ -121,7 +123,11 @@ export function ChartPlayer({
   search: string;
   find: () => void;
 }) {
-  const [jump, locate] = useState<{ url: string; beat: number }>();
+  const [jump, locate] = useState<Jump & { url: string }>();
+  const [research, analyze] = useState<{
+    url: string;
+    source: DensitySource;
+  }>();
   const [wide, expand] = useState(false);
   const chart = search ? target(search) : target("song=1516&kind=dx&diff=5");
   const song = catalog.find((s) => s.id === chart?.id);
@@ -170,6 +176,7 @@ export function ChartPlayer({
             key={url}
             jump={jump?.url === url ? jump : undefined}
             file={file}
+            onResearch={(source) => analyze({ url, source })}
             diff={chart.index + 2}
             expandControl={
               <button
@@ -251,6 +258,18 @@ export function ChartPlayer({
           key={url}
           chart={chart}
         />
+        {research?.url === url && (
+          <Research
+            key={"research:" + url}
+            source={research.source}
+            jump={(from, to) => {
+              locate({ url, range: [from, to] });
+              document
+                .querySelector(".stage")
+                ?.scrollIntoView({ block: "center" });
+            }}
+          />
+        )}
         <div className="deckLinks">
           <a
             href="https://github.com/Lxns-Network/maimai-prober-frontend"

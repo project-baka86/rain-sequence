@@ -1,6 +1,8 @@
 import "./drills.css";
+import type { DensitySource } from "../shared/research";
+export type Jump = { beat: number } | { range: [number, number] };
 import { usePrefs, rates, mirrors, mirrorNames } from "./preferences";
-import { useLayoutEffect, useEffect, useRef, useState } from "react";
+import { memo, useLayoutEffect, useEffect, useRef, useState } from "react";
 import {
   Bookmark,
   Repeat2,
@@ -28,6 +30,32 @@ function precise(n: number) {
 const seconds = (n: number) =>
   Math.floor(n / 60) + ":" + String(Math.floor(n % 60)).padStart(2, "0");
 type Mirror = "none" | "horizontal" | "vertical" | "rotate180";
+const DensityBars = memo(function DensityBars({
+  track,
+  index,
+  high,
+}: {
+  track: Track;
+  index: number;
+  high: number;
+}) {
+  return track.density.map((n, i) => (
+    <i
+      key={i}
+      data-index={i}
+      aria-current={i === index ? "true" : undefined}
+      className={i < index ? "past" : ""}
+      style={{
+        height: Math.max(5, (n / Math.max(1, high)) * 100) + "%",
+        background: n
+          ? "color-mix(in srgb, var(--accent) " +
+            Math.round(100 - (72 * n) / high) +
+            "%, #ef6580)"
+          : "var(--muted)",
+      }}
+    />
+  ));
+});
 function ChartSurface({
   track,
   time,
@@ -92,13 +120,15 @@ function ChartSurface({
 }
 export default function Scope({
   file,
+  onResearch,
   diff,
   expandControl,
   jump,
 }: {
   file: number;
+  onResearch: (source: DensitySource) => void;
   expandControl: React.ReactNode;
-  jump?: { beat: number };
+  jump?: Jump;
   diff: number;
 }) {
   const [track, set] = useState<Track>(),
@@ -117,7 +147,10 @@ export default function Scope({
         return r.text();
       })
       .then((v) => {
-        if (!c.signal.aborted) set(timeline(v, diff));
+        if (c.signal.aborted) return;
+        const track = timeline(v, diff);
+        set(track);
+        onResearch(track.source);
       })
       .catch(() => {
         if (!c.signal.aborted) fail("暂时无法读取这张谱面");
@@ -162,7 +195,7 @@ function Deck({
   track: Track;
   id: number;
   expandControl: React.ReactNode;
-  jump?: { beat: number };
+  jump?: Jump;
 }) {
   const pref = usePrefs();
   const [mirror, flip] = useState<Mirror>(pref.mirror as Mirror),
@@ -243,7 +276,11 @@ function Deck({
     seek(x);
   }
   useEffect(() => {
-    if (jump && Number.isFinite(jump.beat)) {
+    if (jump && "range" in jump) {
+      if (panel.current) panel.current.open = true;
+      segment(...jump.range);
+      run(false);
+    } else if (jump && Number.isFinite(jump.beat)) {
       if (panel.current) panel.current.open = true;
       const at = track.secondsAt(jump.beat);
       segment(at - 2, at + 5);
@@ -301,6 +338,10 @@ function Deck({
     };
   }, [playing, failed, rate, track, looping, a, b]);
   const high = Math.max(...track.density);
+  const span = track.duration / track.density.length;
+  const index = Math.min(track.density.length - 1, Math.floor(time / span));
+  const peakIndex = track.density.indexOf(high);
+  const peakTime = (peakIndex + 0.5) * span;
   return (
     <>
       <div className="disc lxStage">
@@ -323,7 +364,28 @@ function Deck({
         />
       </div>
       <div className="transport">
-        <div className="scrub">
+        <div
+          className="rhythmReadout"
+          title={
+            "每格约 " + span.toFixed(2) + " 秒，按原速统计音符起点，长押尾不计"
+          }
+        >
+          <strong>
+            音符密度 · {(track.density[index] / span).toFixed(1)} 个/秒
+          </strong>
+          <button
+            disabled={!high}
+            aria-label="跳到密度峰值"
+            title={"峰值 " + (high / span).toFixed(1) + " 个/秒"}
+            onClick={() => {
+              repeat(false);
+              seek(peakTime);
+            }}
+          >
+            峰值 {seconds(peakTime)} ↗
+          </button>
+        </div>
+        <div className="scrub rhythmBars">
           {looping && (
             <span
               className="loopBand"
@@ -334,21 +396,16 @@ function Deck({
               }}
             />
           )}
-          {track.density.map((n, i) => (
-            <i
-              key={i}
-              style={{
-                height: Math.max(10, (n / high) * 100) + "%",
-                background:
-                  i < (100 * time) / track.duration
-                    ? "var(--accent)"
-                    : "var(--muted)",
-              }}
-            />
-          ))}
+          <DensityBars track={track} index={index} high={high} />
           <b style={{ left: (100 * time) / track.duration + "%" }} />
           <input
             aria-label="播放进度"
+            aria-valuetext={
+              seconds(time) +
+              "，当前密度 " +
+              (track.density[index] / span).toFixed(1) +
+              " 个每秒"
+            }
             type="range"
             min={0}
             max={track.duration}
@@ -360,6 +417,11 @@ function Deck({
               seek(x);
             }}
           />
+        </div>
+        <div className="rhythmScale" aria-hidden="true">
+          {[0, 0.25, 0.5, 0.75, 1].map((x) => (
+            <span key={x}>{seconds(x * track.duration)}</span>
+          ))}
         </div>
         <div className="deckRow">
           <time>
@@ -543,10 +605,7 @@ function Deck({
                 </button>
                 <button
                   onClick={() => {
-                    const peak =
-                      ((track.density.indexOf(high) + 0.5) * track.duration) /
-                      track.density.length;
-                    segment(peak - 3, peak + 5);
+                    segment(peakTime - 3, peakTime + 5);
                   }}
                 >
                   循环最密段

@@ -1,3 +1,4 @@
+import { GoalGrid } from "./GoalGrid";
 import { useMemo, useState } from "react";
 import {
   normalize,
@@ -108,6 +109,7 @@ export function LabSearch(props: Props) {
 function SearchPanel({ p, catalog, inspect, initial = "" }: Props) {
   const [f, update] = useState(() => parse(initial)),
     [limit, more] = useState(30),
+    [grid, showGrid] = useState(/定数表$/.test(initial)),
     [seed, similar] = useState<Entry>();
   const records = useMemo(
     () => new Map(p.scores.map((s) => [scoreKey(s), s])),
@@ -336,57 +338,76 @@ function SearchPanel({ p, catalog, inspect, initial = "" }: Props) {
           </>
         )}
       </div>
-      {rows.slice(0, limit).map((x, i) => {
-        const { song, chart, id, index, type } = x;
-        const score = records.get(scoreKey(x));
-        return (
-          <div key={scoreKey(x)}>
-            {!seed &&
-              (!i || rows[i - 1].chart.level_value !== chart.level_value) && (
-                <h3 className="labConstant">
-                  {chart.level_value?.toFixed(1) || "未知定数"}
-                </h3>
-              )}
-            <div className="labItem">
-              <button
-                className="labOpen"
-                onClick={() => inspect({ song, chart: x })}
-              >
-                <Cover id={id} title={song.title} />
-                <span>
-                  <strong>{song.title}</strong>
-                  <small>
-                    #{id} · {type === "dx" ? "DX" : "SD"} {difficulties[index]}{" "}
-                    {chart.level} · {chart.level_value?.toFixed(1)}
-                    {score ? " · " + score.achievement.toFixed(4) + "%" : ""}
-                  </small>
-                  <small>
-                    {song.bpm || "?"} BPM · {song.artist}
-                    {chart.charter && chart.charter !== "-"
-                      ? " · 谱师 " + chart.charter
-                      : ""}
-                  </small>
-                </span>
-              </button>
-              {!seed && (
+      {!seed && !!rows.length && (
+        <div className="goalTabs">
+          <button aria-pressed={!grid} onClick={() => showGrid(false)}>
+            检索列表
+          </button>
+          <button aria-pressed={grid} onClick={() => showGrid(true)}>
+            定数染色表
+          </button>
+        </div>
+      )}
+      {!seed && grid && !!rows.length && (
+        <GoalGrid
+          key={JSON.stringify(f)}
+          items={rows.map((x) => ({ ...x, s: records.get(scoreKey(x)) }))}
+          inspect={inspect}
+        />
+      )}
+      {(!grid || seed) &&
+        rows.slice(0, limit).map((x, i) => {
+          const { song, chart, id, index, type } = x;
+          const score = records.get(scoreKey(x));
+          return (
+            <div key={scoreKey(x)}>
+              {!seed &&
+                (!i || rows[i - 1].chart.level_value !== chart.level_value) && (
+                  <h3 className="labConstant">
+                    {chart.level_value?.toFixed(1) || "未知定数"}
+                  </h3>
+                )}
+              <div className="labItem">
                 <button
-                  className="labSimilar"
-                  aria-label={"相似曲目 " + song.title}
-                  onClick={(e) => {
-                    similar(x);
-                    e.currentTarget
-                      .closest(".labFind")
-                      ?.scrollIntoView({ block: "start" });
-                  }}
+                  className="labOpen"
+                  onClick={() => inspect({ song, chart: x })}
                 >
-                  相似
+                  <Cover id={id} title={song.title} />
+                  <span>
+                    <strong>{song.title}</strong>
+                    <small>
+                      #{id} · {type === "dx" ? "DX" : "SD"}{" "}
+                      {difficulties[index]} {chart.level} ·{" "}
+                      {chart.level_value?.toFixed(1)}
+                      {score ? " · " + score.achievement.toFixed(4) + "%" : ""}
+                    </small>
+                    <small>
+                      {song.bpm || "?"} BPM · {song.artist}
+                      {chart.charter && chart.charter !== "-"
+                        ? " · 谱师 " + chart.charter
+                        : ""}
+                    </small>
+                  </span>
                 </button>
-              )}
+                {!seed && (
+                  <button
+                    className="labSimilar"
+                    aria-label={"相似曲目 " + song.title}
+                    onClick={(e) => {
+                      similar(x);
+                      e.currentTarget
+                        .closest(".labFind")
+                        ?.scrollIntoView({ block: "start" });
+                    }}
+                  >
+                    相似
+                  </button>
+                )}
+              </div>
             </div>
-          </div>
-        );
-      })}
-      {rows.length > limit && (
+          );
+        })}
+      {(!grid || seed) && rows.length > limit && (
         <button className="textButton" onClick={() => more(limit + 30)}>
           显示更多谱面
         </button>

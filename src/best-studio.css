@@ -129,3 +129,57 @@
     padding-inline: 10px;
   }
 }
+.studioGrid {
+  align-items: start;
+}
+.studioLayout {
+  border-radius: 18px;
+  background: var(--soft);
+  padding: 10px 12px;
+  min-width: 0;
+}
+.studioLayout summary {
+  cursor: pointer;
+  font-weight: 700;
+  color: var(--deep);
+  padding: 4px 0;
+}
+.studioLayout > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 8px 0;
+}
+.bestStudio .studioLayout button,
+.bestStudio .studioHistory button {
+  min-height: 36px;
+  padding: 6px 9px;
+  font-size: 12px;
+}
+.studioLayout label {
+  display: grid;
+  grid-template-columns: auto minmax(50px, 1fr) 35px;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+.bestStudio .studioLayout input[type="range"] {
+  padding: 0;
+  margin: 0;
+  accent-color: var(--accent);
+  height: 34px;
+}
+.studioLayout output {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.studioLayout small {
+  line-height: 1.6;
+  display: block;
+}
+@container (min-width:601px) {
+  .studioGrid > div:first-child {
+    position: sticky;
+    top: 86px;
+  }
+}

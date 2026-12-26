@@ -47,7 +47,7 @@ const groups = [
     "外观与动效",
     "颜色模式、主题色和动效",
     Palette,
-    "深色 浅色 跟随系统 减少动态效果",
+    "深色 浅色 跟随系统 减少动态效果 白龙 霜羽",
   ],
   ["profile", "个人资料", "头像、昵称与好友码", UserRound, "名牌 白龙 隐私"],
   [
@@ -150,7 +150,7 @@ function CacheInfo() {
           </p>
         </details>
       </div>
-      <p>maiPulse 1.8 · {showcase ? "静态预览" : "完整服务"}</p>
+      <p>maiPulse 1.9 · {showcase ? "静态预览" : "完整服务"}</p>
     </>
   );
 }
@@ -369,6 +369,20 @@ export function SettingsPage({
                   </button>
                 ))}
               </div>
+              <button
+                className="dragonTheme"
+                aria-pressed={v.accent === "dragon"}
+                onClick={() =>
+                  update({ accent: v.accent === "dragon" ? "blue" : "dragon" })
+                }
+              >
+                <img src="/dragon.webp" alt="" />
+                <span>
+                  <strong>霜羽 · 白龙</strong>
+                  <small>冰晶紫与月光银 · 深浅双色</small>
+                </span>
+                {v.accent === "dragon" ? <Check size={19} /> : "启用"}
+              </button>
               <div className="preference swatches">
                 主题色
                 <span>

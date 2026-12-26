@@ -76,6 +76,47 @@ try {
   assert.ok(await page.evaluate(() => document.body.scrollWidth <= innerWidth));
   await click("匿名分享");
   assert.ok((await preview()) === anonymous);
+  await page.locator(".studioLayout summary").click();
+  await click("4 列");
+  const tall = await preview();
+  assert.ok(tall !== anonymous);
+  await click("新曲在前");
+  const swapped = await preview();
+  assert.ok(swapped !== tall);
+  await click("撤销样式");
+  assert.ok((await preview()) === tall);
+  await click("重做");
+  assert.ok((await preview()) === swapped);
+  await click("保存本机预设");
+  const preset = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem("maipulse.b50.style.v1")),
+  );
+  assert.equal(preset.columns, 4);
+  assert.equal(preset.freshFirst, true);
+  for (const key of [
+    "name",
+    "title",
+    "background",
+    "custom",
+    "anonymous",
+    "partner",
+  ])
+    assert.equal(Object.hasOwn(preset, key), false);
+  await click("重置样式");
+  await click("应用预设");
+  assert.ok((await preview()) === swapped);
+  assert.ok(await page.evaluate(() => document.body.scrollWidth <= innerWidth));
+  await click("匿名分享");
+  const before = await preview();
+  await page.getByRole("slider", { name: "背景缩放" }).press("End");
+  assert.ok((await preview()) !== before);
+  await click("匿名分享");
+  await click("撤销样式");
+  assert.ok((await preview()) === swapped);
+  await click("重置样式");
+  await click("暮樱");
+  await page.getByLabel("姓名框").selectOption("胶囊");
+  assert.ok((await preview()) === anonymous);
   await click("放大预览");
   await page.locator(".studioLarge canvas").waitFor();
   await page.keyboard.press("Escape");

@@ -75,6 +75,7 @@ const tools = [
 ] as const;
 const shortcuts: Record<string, string> = {
   底力分析: "strength",
+  偏科诊断: "strength",
   含金量: "gold",
   含水量: "water",
   推分推荐: "recommend",

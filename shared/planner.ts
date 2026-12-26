@@ -21,7 +21,13 @@ export function tendency(p: Profile, stats: AxisData) {
       (g(b[2] / 10000) - g(s.achievement)) /
       Math.max(0.05, (g(b[3] / 10000) - g(b[4] / 10000)) / 1.349);
     return [
-      { s, z: Math.max(-2, Math.min(2, z)), axes, w: votes / (votes + 5) },
+      {
+        s,
+        median: b[2] / 10000,
+        z: Math.max(-2, Math.min(2, z)),
+        axes,
+        w: votes / (votes + 5),
+      },
     ];
   });
   const avg = (f: (x: (typeof rows)[number]) => number) =>
@@ -37,7 +43,25 @@ export function tendency(p: Profile, stats: AxisData) {
       return { label, score: Math.round(50 + 45 * Math.tanh(value)) };
     },
   );
-  return { axes, n: rows.length };
+  return { axes, n: rows.length, rows };
+}
+export function axisEvidence(
+  rows: ReturnType<typeof tendency>["rows"],
+  axis: number,
+) {
+  const pool = rows
+    .filter((r) => r.axes[axis] >= 1)
+    .map((r) => ({
+      ...r,
+      gap: Math.round((r.median - r.s.achievement) * 10000) / 10000,
+    }))
+    .sort((a, b) => a.gap - b.gap);
+  const below = pool.filter((r) => r.gap > 0);
+  const n = pool.length;
+  const median = n
+    ? (pool[Math.floor((n - 1) / 2)].gap + pool[Math.floor(n / 2)].gap) / 2
+    : null;
+  return { n, median, below, targets: below.slice(0, 3) };
 }
 export type Plan = { s: Score; target: number; fresh: boolean };
 export function simulate(p: Profile, plans: Plan[]) {

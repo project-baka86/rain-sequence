@@ -4,6 +4,7 @@ import { scoreKey, grade, type Profile, type Song } from "../shared/model";
 import { suggestions } from "../shared/insights";
 import {
   tendency,
+  axisEvidence,
   simulate,
   type AxisData,
   type Plan,
@@ -14,7 +15,15 @@ import fit from "./fit.json";
 import { type Inspect } from "./ui";
 const data = stats as unknown as AxisData;
 export function Strength({ p }: { p: Profile }) {
-  const { axes, n } = tendency(p, data);
+  const { axes, n, rows } = useMemo(() => tendency(p, data), [p]);
+  const [selection, select] = useState<number>();
+  const weakest = axes.reduce(
+    (k, a, i) => (a.score < axes[k].score ? i : k),
+    0,
+  );
+  const index = selection ?? weakest;
+  const selected = axes[index];
+  const evidence = axisEvidence(rows, index);
   const sorted = [...axes].sort((a, b) => b.score - a.score);
   return (
     <section className="plus">
@@ -22,9 +31,63 @@ export function Strength({ p }: { p: Profile }) {
       {n >= 35 ? (
         <>
           <Radar axes={axes} />
-          <p>
-            相对优势 · {sorted[0].label}　练习方向 · {sorted.at(-1)?.label}
-          </p>
+          <div className="diagnosis">
+            <h3>偏科诊断</h3>
+            <p>
+              {sorted[0].score - axes[weakest].score < 5
+                ? "六维分差小于 5，暂未发现明显偏科。"
+                : "相对优势 · " +
+                  sorted[0].label +
+                  "　优先练习 · " +
+                  axes[weakest].label}
+            </p>
+            <div role="group" aria-label="选择分析方向">
+              {axes.map(({ label }, i) => (
+                <button
+                  key={label}
+                  aria-pressed={index === i}
+                  onClick={() => select(i)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <p>
+              在 {evidence.n} 张{selected.label}轴 ≥ 1 的谱面中，
+              {evidence.below.length} 张低于同 Rating 段中位数。
+            </p>
+            {evidence.median !== null && evidence.n >= 5 ? (
+              <p>
+                个人与同段的达成率差值中位数为{" "}
+                <b>{(-evidence.median).toFixed(4)} 个百分点</b>。
+              </p>
+            ) : (
+              <p>该方向不足 5 张，仅列出 单张样本。</p>
+            )}
+            {!!evidence.targets.length && (
+              <>
+                <h4>最接近同段中位数的练习目标</h4>
+                {evidence.targets.map(({ s, median, gap }) => (
+                  <div className="axisTarget" key={scoreKey(s)}>
+                    <span>
+                      <b>{s.title}</b>
+                      <small>
+                        {s.type === "dx" ? "DX" : "SD"} ·{" "}
+                        {s.index === 4 ? "Re:Master" : "Master"} {s.level} ·{" "}
+                        {s.achievement.toFixed(4)}% → {median.toFixed(4)}%
+                      </small>
+                    </span>
+                    <strong>+{gap.toFixed(4)}</strong>
+                  </div>
+                ))}
+              </>
+            )}
+            <a
+              href={"#lab?show=" + encodeURIComponent(selected.label + "练习")}
+            >
+              打开{selected.label}专项练习 →
+            </a>
+          </div>
         </>
       ) : (
         <p>

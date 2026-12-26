@@ -1,5 +1,13 @@
 import { useState, useRef, useLayoutEffect, useEffect } from "react";
-import { EyeOff, Download, Check, ImagePlus, Maximize2 } from "lucide-react";
+import {
+  Undo2,
+  Redo2,
+  EyeOff,
+  Download,
+  Check,
+  ImagePlus,
+  Maximize2,
+} from "lucide-react";
 import {
   difficulties,
   grade,
@@ -71,26 +79,79 @@ function crop(
   w: number,
   h: number,
   r = 0,
+  placement?: Style,
 ) {
-  const z = Math.max(w / img.width, h / img.height);
+  const z =
+    Math.max(w / img.width, h / img.height) * ((placement?.zoom ?? 100) / 100);
   ctx.save();
   ctx.beginPath();
   ctx.roundRect(x, y, w, h, r);
   ctx.clip();
   ctx.drawImage(
     img,
-    x + (w - img.width * z) / 2,
-    y + (h - img.height * z) / 2,
+    x + (w - img.width * z) * ((placement?.panX ?? 50) / 100),
+    y + (h - img.height * z) * ((placement?.panY ?? 50) / 100),
     img.width * z,
     img.height * z,
   );
   ctx.restore();
 }
-type Design = {
-  theme: number;
-  night: boolean;
+const original = {
+  theme: 0,
+  night: false,
+  frame: "钛银",
+  columns: 5,
+  freshFirst: false,
+  zoom: 100,
+  panX: 50,
+  panY: 50,
+  opacity: 51,
+  card: 95,
+};
+type Style = typeof original;
+const storageKey = "maipulse.b50.style.v1";
+function readPreset(): Style | undefined {
+  try {
+    const data = JSON.parse(localStorage.getItem(storageKey) || "null");
+    if (
+      !data ||
+      !Number.isInteger(data.theme) ||
+      !templates[data.theme] ||
+      typeof data.night !== "boolean" ||
+      typeof data.freshFirst !== "boolean" ||
+      !["钛银", "直角", "胶囊"].includes(data.frame) ||
+      ![4, 5].includes(data.columns)
+    )
+      return;
+    for (const [k, min, max] of sliders)
+      if (!Number.isInteger(data[k]) || data[k] < min || data[k] > max) return;
+    return Object.fromEntries(
+      Object.keys(original).map((k) => [k, data[k]]),
+    ) as Style;
+  } catch {
+    return;
+  }
+}
+const sliders = [
+  ["card", 78, 100, "卡片不透明度"],
+  ["opacity", 0, 100, "背景强度"],
+  ["zoom", 100, 250, "背景缩放"],
+  ["panX", 0, 100, "横向焦点"],
+  ["panY", 0, 100, "纵向焦点"],
+] as const;
+function geometry(style: Style) {
+  const scale = (2140 - (style.columns - 1) * 15) / style.columns / 416;
+  const step = Math.ceil(174 * scale) + 14;
+  const rows = (fresh: boolean) => Math.ceil((fresh ? 15 : 35) / style.columns);
+  return {
+    scale,
+    step,
+    second: 300 + rows(style.freshFirst) * step + 96,
+    height: 490 + (rows(true) + rows(false)) * step,
+  };
+}
+type Design = Style & {
   anonymous: boolean;
-  frame: string;
   name: string;
   title: string;
   partner: string;
@@ -104,8 +165,9 @@ function paint(
   bank: Assets,
   scale = 1,
 ) {
+  const layout = geometry(d);
   c.width = 2240 * scale;
-  c.height = 2370 * scale;
+  c.height = layout.height * scale;
   const g = c.getContext("2d")!;
   g.scale(scale, scale);
   const theme = templates[d.theme],
@@ -144,13 +206,13 @@ function paint(
       'px "Manrope Variable", "Microsoft YaHei", sans-serif';
     g.fillText(t, x, y, w);
   }
-  const bg = g.createLinearGradient(0, 0, 2240, 2370);
+  const bg = g.createLinearGradient(0, 0, 2240, layout.height);
   bg.addColorStop(0, colors[0]);
   bg.addColorStop(1, colors[1]);
-  rect(0, 0, 2240, 2370, 0, bg);
+  rect(0, 0, 2240, layout.height, 0, bg);
   if (d.background && !d.anonymous) {
-    g.globalAlpha = 0.51;
-    crop(g, d.background, 0, 0, 2240, 2370);
+    g.globalAlpha = d.opacity / 100;
+    crop(g, d.background, 0, 0, 2240, layout.height, 0, d);
     g.globalAlpha = 1;
   } else {
     g.strokeStyle = accent;
@@ -195,7 +257,7 @@ function paint(
   text("DX RATING", 1640, 108, 31, 380, muted);
   text(String(p.rating), 1640, 177, 75, 420, ink, 800);
   const band = (fresh: boolean) => {
-    const top = fresh ? 1712 : 300;
+    const top = fresh === d.freshFirst ? 300 : layout.second;
     const list = fresh ? p.fresh : p.old;
     rect(48, top - 71, 2144, 57, 21, panel);
     text(
@@ -216,9 +278,17 @@ function paint(
       300,
     );
     list.slice(0, fresh ? 15 : 35).forEach((s, i) => {
-      const x = 49 + (i % 5) * 431,
-        y = top + Math.floor(i / 5) * 188;
-      rect(x, y, 416, 174, 20, panel);
+      g.save();
+      g.translate(
+        49 + (i % d.columns) * (416 * layout.scale + 15),
+        top + Math.floor(i / d.columns) * layout.step,
+      );
+      g.scale(layout.scale, layout.scale);
+      const x = 0,
+        y = 0;
+      g.globalAlpha = d.card / 100;
+      rect(x, y, 416, 174, 20, d.night ? "#111e36" : "#fff");
+      g.globalAlpha = 1;
       const jacket = bank.get(String(s.id));
       if (jacket) crop(g, jacket, x + 13, y + 14, 106, 106, 12);
       else {
@@ -263,16 +333,17 @@ function paint(
         muted,
       );
       text("DX " + s.dx, x + 275, y + 153, 21, 128, muted);
+      g.restore();
     });
   };
   band(false);
   band(true);
-  rect(48, 2293, 2144, 48, 18, panel);
-  text("maiPulse   /   BEST 50", 75, 2326, 24, 730, accent);
+  rect(48, layout.height - 77, 2144, 48, 18, panel);
+  text("maiPulse   /   BEST 50", 75, layout.height - 44, 24, 730, accent);
   text(
     "B35   " + p.oldTotal + "    +    B15   " + p.newTotal,
     1640,
-    2326,
+    layout.height - 44,
     24,
     500,
     muted,
@@ -280,21 +351,73 @@ function paint(
 }
 export function BestStudio({ p }: { p: Profile }) {
   const pref = usePrefs();
-  const [design, set] = useState<Design>({
-    theme: 0,
-    night: false,
+  // Keep identity, images and the privacy switch out of history and local presets.
+  const [identity, set] = useState<Omit<Design, keyof Style>>({
     anonymous: false,
-    frame: "钛银",
     name: pref.name || p.name,
     title: p.rank || "maimai DX",
     partner: "白龙",
   });
+  const [history, edit] = useState<{
+    past: Style[];
+    current: Style;
+    future: Style[];
+  }>({ past: [], current: original, future: [] });
+  const [preset, remember] = useState(readPreset);
+  const design = { ...identity, ...history.current };
+  const dragging = useRef<string>("");
+  function style(patch: Partial<Style>, slider = "") {
+    const merge = slider !== "" && dragging.current === slider;
+    dragging.current = slider;
+    edit((h) => {
+      const next = { ...h.current, ...patch };
+      if (
+        Object.keys(patch).every(
+          (k) => next[k as keyof Style] === h.current[k as keyof Style],
+        )
+      )
+        return h;
+      return {
+        past: merge ? h.past : [...h.past.slice(-29), h.current],
+        current: next,
+        future: [],
+      };
+    });
+  }
+  function travel(redo: boolean) {
+    dragging.current = "";
+    edit((h) => {
+      const target = redo ? h.future[0] : h.past.at(-1);
+      if (!target) return h;
+      return redo
+        ? {
+            past: [...h.past, h.current],
+            current: target,
+            future: h.future.slice(1),
+          }
+        : {
+            past: h.past.slice(0, -1),
+            current: target,
+            future: [h.current, ...h.future],
+          };
+    });
+  }
+  function savePreset() {
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(history.current));
+      remember(history.current);
+      fail("");
+    } catch {
+      fail("无法保存样式，请检查浏览器存储权限。");
+    }
+  }
   const preview = useRef<HTMLCanvasElement>(null);
   const [images, store] = useState<Assets>();
   const [busy, wait] = useState(false),
     [error, fail] = useState(""),
     [zoom, expand] = useState(false);
-  const change = (v: Partial<Design>) => set((old) => ({ ...old, ...v }));
+  const change = (v: Partial<Omit<Design, keyof Style>>) =>
+    set((old) => ({ ...old, ...v }));
   useEffect(() => {
     let live = true;
     store(undefined);
@@ -323,16 +446,27 @@ export function BestStudio({ p }: { p: Profile }) {
       try {
         if (img.width * img.height > 32000000) throw Error();
         const c = document.createElement("canvas");
-        c.width = kind === "background" ? 2240 : 512;
-        c.height = kind === "background" ? 2370 : 512;
+        const ratio = Math.min(
+          1,
+          3200 / Math.max(img.width, img.height),
+          Math.sqrt(5600000 / (img.width * img.height)),
+        );
+        c.width =
+          kind === "background"
+            ? Math.max(1, Math.round(img.width * ratio))
+            : 512;
+        c.height =
+          kind === "background"
+            ? Math.max(1, Math.round(img.height * ratio))
+            : 512;
         const ctx = c.getContext("2d")!;
         const z = Math.max(c.width / img.width, c.height / img.height);
         ctx.drawImage(
           img,
-          (c.width - z * img.width) / 2,
-          (c.height - z * img.height) / 2,
-          z * img.width,
-          z * img.height,
+          kind === "background" ? 0 : (c.width - z * img.width) / 2,
+          kind === "background" ? 0 : (c.height - z * img.height) / 2,
+          kind === "background" ? c.width : z * img.width,
+          kind === "background" ? c.height : z * img.height,
         );
         change(
           kind === "background"
@@ -384,15 +518,34 @@ export function BestStudio({ p }: { p: Profile }) {
             <canvas ref={preview} aria-label="B50 成绩图预览" />
             <Maximize2 size={18} />
           </button>
-          <small>2240 × 2370 PNG · 缺少本地曲绘时显示 ID</small>
+          <small>
+            2240 × {geometry(design).height} PNG · 缺少本地曲绘时显示 ID
+          </small>
         </div>
         <div className="studioFields">
+          <div className="studioHistory">
+            <button
+              disabled={!history.past.length}
+              onClick={() => travel(false)}
+            >
+              <Undo2 size={15} />
+              撤销样式
+            </button>
+            <button
+              disabled={!history.future.length}
+              onClick={() => travel(true)}
+            >
+              <Redo2 size={15} />
+              重做
+            </button>
+            <button onClick={() => style(original)}>重置样式</button>
+          </div>
           <div role="group" aria-label="选择模板">
             {templates.map((t, i) => (
               <button
                 key={t.label}
                 aria-pressed={design.theme === i}
-                onClick={() => change({ theme: i })}
+                onClick={() => style({ theme: i })}
               >
                 <i style={{ background: t.accent }} />
                 {t.label}
@@ -402,7 +555,7 @@ export function BestStudio({ p }: { p: Profile }) {
           <div>
             <button
               aria-pressed={design.night}
-              onClick={() => change({ night: !design.night })}
+              onClick={() => style({ night: !design.night })}
             >
               深色底图
             </button>
@@ -418,13 +571,71 @@ export function BestStudio({ p }: { p: Profile }) {
             姓名框
             <select
               value={design.frame}
-              onChange={(e) => change({ frame: e.target.value })}
+              onChange={(e) => style({ frame: e.target.value })}
             >
               {["钛银", "直角", "胶囊"].map((v) => (
                 <option key={v}>{v}</option>
               ))}
             </select>
           </label>
+          <details className="studioLayout">
+            <summary>
+              排版与构图 · {design.columns} 列 ·{" "}
+              {design.freshFirst ? "新曲" : "旧曲"}优先
+            </summary>
+            <div>
+              {[5, 4].map((n) => (
+                <button
+                  key={n}
+                  aria-pressed={design.columns === n}
+                  onClick={() => style({ columns: n })}
+                >
+                  {n} 列
+                </button>
+              ))}
+              <button
+                aria-pressed={design.freshFirst}
+                onClick={() => style({ freshFirst: !design.freshFirst })}
+              >
+                新曲在前
+              </button>
+            </div>
+            {sliders.map(([k, min, max, title]) =>
+              k === "card" || (design.background && !design.anonymous) ? (
+                <label key={k}>
+                  <span>{title}</span>
+                  <input
+                    type="range"
+                    aria-label={title}
+                    min={min}
+                    max={max}
+                    value={design[k]}
+                    onChange={(e) => style({ [k]: +e.target.value }, k)}
+                    onPointerDown={() => (dragging.current = "")}
+                    onPointerUp={() => (dragging.current = "")}
+                    onBlur={() => (dragging.current = "")}
+                    onKeyUp={() => (dragging.current = "")}
+                  />
+                  <output>{design[k]}%</output>
+                </label>
+              ) : null,
+            )}
+            {!design.background && !design.anonymous && (
+              <small>上传背景后可以调节缩放、焦点和背景强度。</small>
+            )}
+            <div>
+              <button onClick={savePreset}>
+                {preset ? "更新本机预设" : "保存本机预设"}
+              </button>
+              {preset && (
+                <button onClick={() => style(preset)}>应用预设</button>
+              )}
+            </div>
+            <small aria-live="polite">
+              {preset === history.current ? "样式已保存。" : ""}
+              仅保存配色、排版和构图参数，不含个人资料、图片或匿名开关。
+            </small>
+          </details>
           {design.anonymous ? (
             <p>
               匿名模式隐藏姓名、称号、搭档和自定义背景。成绩与 Rating 仍会显示。

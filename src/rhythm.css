@@ -1,0 +1,102 @@
+.rhythmReadout,
+.rhythmScale {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  flex-wrap: wrap;
+  font-variant-numeric: tabular-nums;
+  color: var(--sub);
+  font-size: 12px;
+}
+.rhythmReadout button,
+.studyRows button {
+  background: var(--tonal);
+  color: var(--deep);
+  border-radius: 20px;
+  padding: 6px 10px;
+  font-weight: 700;
+}
+.rhythmScale {
+  margin: 4px 0 8px;
+  font-size: 10px;
+}
+.scrub.rhythmBars {
+  align-items: flex-end;
+  gap: 1px;
+  height: 46px;
+  margin-top: 6px;
+  isolation: isolate;
+}
+.scrub.rhythmBars i {
+  opacity: 0.58;
+}
+.scrub.rhythmBars i.past {
+  opacity: 0.92;
+}
+.scrub.rhythmBars i[aria-current="true"] {
+  opacity: 1;
+  background: var(--ink) !important;
+  box-shadow: 0 0 0 1px var(--card);
+}
+.scrub.rhythmBars b {
+  background: var(--ink);
+  width: 2px;
+  transform: translateX(-1px);
+}
+.rhythmBars b:before {
+  content: "";
+  position: absolute;
+  top: -1px;
+  left: -3px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ink);
+  box-shadow: 0 0 0 2px var(--card);
+}
+.scrub.rhythmBars input {
+  margin: 0;
+  height: 100%;
+  z-index: 3;
+}
+.studyPanel summary {
+  font-weight: 700;
+  color: var(--ink);
+  cursor: pointer;
+}
+.studyRows {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 105px), 1fr));
+  gap: 10px;
+}
+.studyRows > div {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.studyRows span {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+}
+.studyRows select,
+.studyRows progress {
+  max-width: 100%;
+  width: 100%;
+  accent-color: var(--accent);
+}
+.studyRows select {
+  display: block;
+  background: var(--soft);
+  color: var(--ink);
+  font: inherit;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 8px 2px;
+  margin-top: 5px;
+}
+.studyRows strong {
+  color: var(--deep);
+}

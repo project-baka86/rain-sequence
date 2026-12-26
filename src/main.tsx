@@ -47,6 +47,7 @@ import { SettingsPage } from "./SettingsPage";
 import { Install } from "./Install";
 import { ChartPlayer } from "./ChartPlayer";
 import "./lab.css";
+import "./frost.css";
 const pages = [
   "成绩总览",
   "成绩查询",

@@ -1,3 +1,5 @@
+import { GoalGrid } from "./GoalGrid";
+import { goalStatus } from "../shared/goal";
 import { useState, useContext } from "react";
 import {
   Heart,
@@ -137,7 +139,9 @@ export function Insights({
         ? ruleName
         : "极",
     ),
-    [missing, only] = useState(false);
+    [missing, only] = useState(false),
+    [grid, showGrid] = useState(true),
+    [strategy, prioritize] = useState("最接近");
   const { saved, toggle } = useContext(SavedContext);
   function render() {
     const row = (s: Score, left: string, right: string) => (
@@ -302,14 +306,6 @@ export function Insights({
       ? ["极", "将", "神", "舞舞", ...(cn && version === "舞" ? ["霸"] : [])]
       : ["S", "SS", "SSS", "SSS+", "FC", "AP", "FDX"];
     const target = isPlate ? plate : goal;
-    const threshold: Record<string, number> = {
-      S: 97,
-      SS: 99,
-      SSS: 100,
-      "SSS+": 100.5,
-      将: 100,
-      霸: 80,
-    };
     const records = new Map(p.scores.map((s) => [scoreKey(s), s]));
     const items = all
       .filter(({ c, index, id, type }) =>
@@ -324,22 +320,55 @@ export function Insights({
       )
       .map((x) => {
         const s = records.get(scoreKey(x));
-        const ok =
-          s &&
-          (target in threshold
-            ? s.achievement >= threshold[target]
-            : ["极", "FC"].includes(target)
-              ? !!s.fc
-              : ["神", "AP"].includes(target)
-                ? s.fc.startsWith("ap")
-                : s.fs.startsWith("fsd"));
-        return { ...x, s, ok };
+        return { ...x, chart: x.c, s, ...goalStatus(target, s) };
       })
-      .sort(
-        (a, b) =>
-          Number(!!a.ok) - Number(!!b.ok) || b.c.level_value - a.c.level_value,
-      );
+      .sort((a, b) => b.c.level_value - a.c.level_value);
     const done = items.filter((x) => x.ok).length;
+    const remaining = items
+      .filter((x) => !x.ok)
+      .sort((a, b) => {
+        if (strategy === "最接近")
+          return a.priority - b.priority || a.c.level_value - b.c.level_value;
+        if (strategy === "补空白")
+          return (
+            Number(!!a.s) - Number(!!b.s) || a.c.level_value - b.c.level_value
+          );
+        return strategy === "由易到难"
+          ? a.c.level_value - b.c.level_value
+          : b.c.level_value - a.c.level_value;
+      });
+    const filtered = items.filter((x) => !missing || !x.ok);
+    function practice(x: (typeof items)[number]) {
+      return (
+        <div className="practiceRow goalList" key={scoreKey(x)}>
+          <button onClick={() => inspect({ song: x.song, chart: x })}>
+            <Cover id={x.id} title={x.song.title} />
+            <span>
+              <strong>{x.song.title}</strong>
+              <small>
+                {x.type === "dx" ? "DX" : "SD"} · {difficulties[x.index]}{" "}
+                {x.c.level_value.toFixed(1)}
+              </small>
+              <small>
+                {x.s ? x.s.achievement.toFixed(4) + "% · " : ""}
+                {x.detail}
+                {x.ok ? " · 达标" : ""}
+              </small>
+            </span>
+          </button>
+          <button
+            aria-label={"练习 " + x.song.title}
+            aria-pressed={saved.includes(x.id)}
+            onClick={() => toggle(x.id)}
+          >
+            <Heart
+              size={17}
+              fill={saved.includes(x.id) ? "currentColor" : "none"}
+            />
+          </button>
+        </div>
+      );
+    }
     return (
       <>
         {isPlate && (
@@ -405,30 +434,51 @@ export function Insights({
             : ""}
           无记录的谱面标为未知。
         </p>
-        {list(
-          items.filter((x) => !missing || !x.ok),
-          (x) => (
-            <div className="practiceRow" key={scoreKey(x)}>
-              <button
-                onClick={() =>
-                  inspect({
-                    song: x.song,
-                    chart: { id: x.id, index: x.index, type: x.type },
-                  })
-                }
+        {remaining.length > 0 && (
+          <div className="goalRoute">
+            <strong>
+              还差 {remaining.length} 张 · {grid ? "下一首建议" : "未完成优先"}
+            </strong>
+            <div className="goalBar">
+              <select
+                aria-label="攻略顺序"
+                value={strategy}
+                onChange={(e) => {
+                  prioritize(e.target.value);
+                  more(10);
+                }}
               >
-                <Cover id={x.id} title={x.song.title} />
-                <span>
-                  <strong>{x.song.title}</strong>
-                  <small>
-                    {x.type === "dx" ? "DX" : "SD"} · {difficulties[x.index]}{" "}
-                    {x.c.level}
-                  </small>
-                </span>
-                <b>{x.ok ? "已完成" : x.s ? "未达标" : "未知"}</b>
-              </button>
+                {["最接近", "补空白", "由易到难", "由难到易"].map((v) => (
+                  <option key={v}>{v}</option>
+                ))}
+              </select>
             </div>
-          ),
+            {grid && practice(remaining[0])}
+            <small>
+              点爱心加入练习清单。最接近按达成率排序，连击和同步目标仅作参考。
+            </small>
+          </div>
+        )}
+        <div className="goalTabs">
+          <button aria-pressed={grid} onClick={() => showGrid(true)}>
+            定数染色表
+          </button>
+          <button aria-pressed={!grid} onClick={() => showGrid(false)}>
+            攻略清单
+          </button>
+        </div>
+        {grid ? (
+          <GoalGrid
+            key={[tab, cn, version, level, missing, target].join(":")}
+            goal
+            items={filtered}
+            inspect={inspect}
+          />
+        ) : (
+          list(
+            [...remaining, ...(missing ? [] : items.filter((x) => x.ok))],
+            practice,
+          )
         )}
       </>
     );
