@@ -6,6 +6,9 @@ export type Chart = {
   level_value: number;
   version: number;
   native?: number;
+  charter?: string;
+  notes?: number[];
+  history?: [string, number][];
   after?: number;
   jp?: string;
   origin?: string;

@@ -1,3 +1,6 @@
+import { lazy, Suspense } from "react";
+import { FlaskConical } from "lucide-react";
+const Lab = lazy(() => import("./Lab").then((m) => ({ default: m.Lab })));
 import { SiteBanner } from "./Community";
 import { AuthPage } from "./Auth";
 import { useState, useEffect, useRef, useLayoutEffect } from "react";
@@ -41,8 +44,16 @@ import { Preferences, readPrefs, type Prefs } from "./preferences";
 import { SettingsPage } from "./SettingsPage";
 import { Install } from "./Install";
 import { ChartPlayer } from "./ChartPlayer";
-const pages = ["成绩总览", "成绩查询", "Best 50", "曲目库", "谱面预览"];
-const icons = [LayoutGrid, Music4, Trophy, Library, CirclePlay];
+import "./lab.css";
+const pages = [
+  "成绩总览",
+  "成绩查询",
+  "Best 50",
+  "曲目库",
+  "谱面预览",
+  "实验室",
+];
+const icons = [LayoutGrid, Music4, Trophy, Library, CirclePlay, FlaskConical];
 const hashes = [
   "overview",
   "scores",
@@ -52,6 +63,7 @@ const hashes = [
   "settings",
   "login",
   "register",
+  "lab",
 ];
 const current = () =>
   Math.max(0, hashes.indexOf(location.hash.slice(1).split("?")[0]));
@@ -378,7 +390,7 @@ function App() {
     window.addEventListener("storage", sync);
     return () => window.removeEventListener("storage", sync);
   }, []);
-  if (page >= 6)
+  if (page === 6 || page === 7)
     return (
       <MotionConfig reducedMotion={less ? "always" : "user"}>
         <AuthPage key={page} register={page === 7} />
@@ -413,8 +425,9 @@ function App() {
                 mai<span>Pulse</span>
               </button>
               <nav aria-label="主导航">
-                {pages.map((label, i) => {
-                  const Icon = icons[i];
+                {pages.map((label, slot) => {
+                  const i = slot === 5 ? 8 : slot;
+                  const Icon = icons[slot];
                   return (
                     <button
                       key={label}
@@ -478,7 +491,7 @@ function App() {
             <SiteBanner />
             <div className={"pageBar " + (showSearch ? "withSearch" : "")}>
               <div className="pageHeading">
-                <h1>{page === 5 ? "设置" : pages[page]}</h1>
+                <h1>{page === 5 ? "设置" : pages[page === 8 ? 5 : page]}</h1>
                 {profile && page < 4 && (
                   <span
                     className={
@@ -587,13 +600,26 @@ function App() {
             ) : (
               <AnimatePresence mode="wait" initial={false}>
                 <motion.div
-                  key={page + profile.updated + (page >= 4 ? "" : filter)}
+                  key={
+                    page +
+                    profile.updated +
+                    (page >= 4 && page !== 8 ? "" : filter)
+                  }
                   initial={{ opacity: 0, y: 16 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -6, transition: { duration: 0.1 } }}
                   transition={{ duration: 0.36, ease: [0.2, 0.85, 0.2, 1] }}
                 >
-                  {page === 5 ? (
+                  {page === 8 ? (
+                    <Suspense fallback={<p>正在加载实验室…</p>}>
+                      <Lab
+                        p={profile}
+                        catalog={catalog}
+                        inspect={inspect}
+                        initial={filter}
+                      />
+                    </Suspense>
+                  ) : page === 5 ? (
                     <SettingsPage
                       profile={profile}
                       section={filter}

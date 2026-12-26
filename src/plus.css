@@ -153,3 +153,9 @@
     transition: transform 0.38s cubic-bezier(0.2, 0, 0, 1);
   }
 }
+.plus button,
+.plus a {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

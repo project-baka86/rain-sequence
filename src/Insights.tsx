@@ -96,21 +96,47 @@ const charts = (song: Song) =>
     })),
   );
 export function Insights({
+  initial,
   profile: p,
   catalog,
   inspect,
 }: {
+  initial: string;
   profile: Profile;
   catalog: Song[];
   inspect: Inspect;
 }) {
-  const [tab, change] = useState(-1),
+  const [panel, value, ruleName] = initial.split(":");
+  const mapped = Object.keys(groups).find(
+    (v) => v === value || v.includes(value),
+  );
+  const [tab, change] = useState(
+      [
+        "strength",
+        "gold",
+        "water",
+        "recommend",
+        "levels",
+        "plates",
+        "saved",
+        "planner",
+        "share",
+      ].indexOf(panel),
+    ),
     [limit, more] = useState(10),
-    [level, setLevel] = useState("14"),
-    [goal, setGoal] = useState("SSS"),
-    [cn, regional] = useState(false),
-    [version, choose] = useState("FESTiVAL"),
-    [plate, rule] = useState("极"),
+    [level, setLevel] = useState(panel === "levels" && value ? value : "14"),
+    [goal, setGoal] = useState(
+      panel === "levels" && ruleName ? ruleName : "SSS",
+    ),
+    [cn, regional] = useState(panel === "plates" && !!mapped),
+    [version, choose] = useState(
+      panel === "plates" && mapped ? mapped : "FESTiVAL",
+    ),
+    [plate, rule] = useState(
+      panel === "plates" && ruleName && (ruleName !== "霸" || mapped === "舞")
+        ? ruleName
+        : "极",
+    ),
     [missing, only] = useState(false);
   const { saved, toggle } = useContext(SavedContext);
   function render() {

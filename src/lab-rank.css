@@ -1,0 +1,91 @@
+.labFilters {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.35fr;
+  gap: 8px;
+}
+.labRank .labFilters select {
+  font-size: 14px;
+  padding: 0 6px;
+}
+.labTotal {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.labTotal strong {
+  font-size: clamp(28px, 4vw, 36px);
+  letter-spacing: -0.035em;
+}
+.labTotal b,
+.labRa {
+  margin-left: auto;
+  color: var(--accent);
+  text-align: right;
+}
+.labRank .labRow,
+.labRank .labRow:hover {
+  display: grid;
+  grid-template-columns: 20px 44px minmax(0, 1fr) auto;
+  gap: 10px;
+  color: var(--ink);
+  font-size: 14px;
+  text-align: left;
+  background: none;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  padding: 11px 2px;
+  width: 100%;
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.labRank .labRow:hover {
+  background: var(--soft);
+}
+.labRow .cover {
+  width: 44px;
+  height: 44px;
+}
+.labName strong {
+  display: block;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.labRank .labRow small {
+  font-weight: 500;
+  font-size: 12px;
+  line-height: 1.5;
+}
+@media (max-width: 550px) {
+  .labRank .labRow,
+  .labRank .labRow:hover {
+    grid-template-columns: 16px 32px minmax(0, 1fr) auto;
+    gap: 6px;
+    font-size: 13px;
+  }
+  .labRow .cover {
+    width: 32px;
+    height: 32px;
+  }
+  .labFilters {
+    grid-template-columns: 1fr 1fr;
+  }
+  .labFilters select:last-child {
+    grid-column: span 2;
+  }
+  .labRank .labRow small {
+    font-size: 11px;
+  }
+}
+.labLimits {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.labLimits select {
+  font-size: 14px;
+  padding: 0 6px;
+}

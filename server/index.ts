@@ -204,14 +204,19 @@ app.get("/api/usage", limit, (req, res) =>
     max: Number(process.env.UPLOAD_HISTORY_LIMIT) || 0,
   }),
 );
-app.get("/api/uploads", limit, (req, res) =>
-  res.json(
-    store.history(
-      owner(req, res),
-      Number(req.query.before) || Number.MAX_SAFE_INTEGER,
-    ),
-  ),
-);
+app.get("/api/uploads", limit, (req, res) => {
+  const { source, from, to, before, paged } = req.query;
+  const result = store.historyPage(
+    owner(req, res),
+    before ? Number(before) : Number.MAX_SAFE_INTEGER,
+    {
+      source: source ? checkSource(String(source)) : undefined,
+      from: from ? String(from) : undefined,
+      to: to ? String(to) : undefined,
+    },
+  );
+  res.json(paged === "1" ? result : result.rows);
+});
 app.get("/api/uploads/:id", limit, (req, res) => {
   const rows = store.detail(owner(req, res), Number(req.params.id));
   if (!rows) throw new InputError("没有此上传记录。", 404);

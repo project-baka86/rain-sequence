@@ -1,4 +1,5 @@
-import { useState, useEffect } from "react";
+import "./history.css";
+import { useState, useEffect, useRef } from "react";
 import { History as Clock } from "lucide-react";
 import { sources, difficulties, displayCombo, scoreKey } from "../shared/model";
 import { stamp, type Summary, type Batch } from "../shared/uploads";
@@ -17,45 +18,36 @@ export function UploadLog() {
 }
 function Log({ close }: { close: () => void }) {
   const [usage, stats] = useState(""),
-    [rows, set] = useState<Summary[]>(),
+    [revision, refresh] = useState(0),
+    [deleting, remove] = useState(false),
     [error, fail] = useState(""),
     [active, pick] = useState<Summary>(),
     [items, load] = useState<Batch["items"]>(),
     [source, filter] = useState(""),
     [date, day] = useState(""),
     [q, search] = useState(""),
-    [limit, more] = useState(40),
-    [end, finish] = useState(false);
-  async function list(before?: number) {
-    try {
-      if (!showcase && !before) {
-        const { batches, bytes, max } = await request<{
-          batches: number;
-          bytes: number;
-          max: number;
-        }>("usage");
-        stats(
-          batches +
-            (max ? "/" + max : "") +
-            " 批 · " +
-            (bytes / 1048576).toFixed(2) +
-            " MB",
-        );
-      }
-      const data = showcase
-        ? (await import("./preview")).uploads().map((b, i) => ({ ...b, id: i }))
-        : await request<Summary[]>(
-            "uploads" + (before ? "?before=" + before : ""),
-          );
-      finish(showcase || data.length < 25);
-      set((old) => (before ? [...(old || []), ...data] : data));
-    } catch (e) {
-      fail((e as Error).message);
-    }
-  }
+    [limit, more] = useState(40);
   useEffect(() => {
-    list();
-  }, []);
+    if (showcase) return;
+    let live = true;
+    request<{ batches: number; bytes: number; max: number }>("usage")
+      .then(({ batches, bytes, max }) => {
+        if (live)
+          stats(
+            batches +
+              (max ? "/" + max : "") +
+              " 批 · " +
+              (bytes / 1048576).toFixed(2) +
+              " MB",
+          );
+      })
+      .catch(() => {
+        if (live) stats("");
+      });
+    return () => {
+      live = false;
+    };
+  }, [revision]);
   useEffect(() => {
     if (!active) return;
     let live = true;
@@ -81,86 +73,64 @@ function Log({ close }: { close: () => void }) {
   return (
     <Modal title="上传记录" onClose={close}>
       {error && <p role="alert">{error}</p>}
-      {!active ? (
-        <>
-          <p>
-            {usage}
-            　按上传时间倒序显示。每批同谱保留最高成绩，远端仅记录已确认接收的提交。
-          </p>
-          <div className="plus">
-            <select
-              aria-label="上传来源"
-              value={source}
-              onChange={(e) => filter(e.target.value)}
-            >
-              <option value="">全部来源</option>
-              {Object.entries(sources)
-                .filter(([k]) => k !== "demo")
-                .map(([k, v]) => (
-                  <option key={k} value={k}>
-                    {v}
-                  </option>
-                ))}
-            </select>
-            <input
-              aria-label="上传日期"
-              type="date"
-              value={date}
-              onChange={(e) => day(e.target.value)}
-            />
-            <small>筛选已加载批次 · {rows?.length || 0} 批</small>
-          </div>
-          {rows
-            ?.filter(
-              (b) =>
-                (!source || b.source === source) &&
-                (!date || new Date(b.at).toLocaleDateString("sv-SE") === date),
-            )
-            .map((b) => (
-              <button
-                className="batchRow"
-                key={b.id}
-                onClick={() => {
-                  pick(b);
-                  load(undefined);
-                  search("");
-                  more(40);
-                }}
-              >
-                <strong>
-                  {sources[b.source]} · {b.count} 条
-                </strong>
-                <time>{stamp(b.at)}</time>
-                <small>
-                  {b.added == null
-                    ? "已提交"
-                    : "新增 " + b.added + " · 达成率提升 " + b.improved}
-                  {b.delta != null && (
-                    <b>
-                      {" "}
-                      · Rating {b.delta >= 0 ? "+" : ""}
-                      {b.delta}
-                    </b>
-                  )}
-                  　查看明细 ›
-                </small>
-              </button>
-            ))}
-          {!rows && !error && "正在读取…"}
-          {rows?.length === 0 && "暂无上传记录"}
-          {rows?.length && !end ? (
+      <div hidden={!!active}>
+        <p>
+          {usage}
+          　按上传时间倒序显示。每批同谱保留最高成绩，远端仅记录已确认接收的提交。
+        </p>
+        <div className="plus historyFilters">
+          <select
+            aria-label="上传来源"
+            value={source}
+            onChange={(e) => filter(e.target.value)}
+          >
+            <option value="">全部来源</option>
+            {Object.entries(sources)
+              .filter(([k]) => k !== "demo")
+              .map(([k, v]) => (
+                <option key={k} value={k}>
+                  {v}
+                </option>
+              ))}
+          </select>
+          <input
+            aria-label="上传日期"
+            type="date"
+            min="0001-01-01"
+            max="9999-12-31"
+            value={date}
+            onChange={(e) => day(e.target.value)}
+          />
+          {(source || date) && (
             <button
-              className="textButton"
-              onClick={() => list(rows.at(-1)?.id)}
+              onClick={() => {
+                filter("");
+                day("");
+              }}
             >
-              更早记录
+              清空筛选
             </button>
-          ) : null}
-        </>
-      ) : (
+          )}
+        </div>
+        <HistoryList
+          hidden={!!active}
+          key={source + ":" + date + ":" + revision}
+          date={date}
+          source={source}
+          select={(b) => {
+            pick(b);
+            load(undefined);
+            search("");
+            more(40);
+            fail("");
+          }}
+        />
+      </div>
+      {active && (
         <>
           <button
             className="textButton"
+            disabled={deleting}
             onClick={() => {
               pick(undefined);
               fail("");
@@ -191,8 +161,10 @@ function Log({ close }: { close: () => void }) {
             </button>
             <button
               className="danger"
+              disabled={deleting}
               onClick={async () => {
                 if (!confirm("仅删除这批上传记录，保留档案最佳成绩？")) return;
+                remove(true);
                 try {
                   if (showcase)
                     (await import("./preview")).removeUpload(
@@ -207,9 +179,12 @@ function Log({ close }: { close: () => void }) {
                       true,
                     );
                   pick(undefined);
-                  await list();
+                  fail("");
+                  refresh((n) => n + 1);
                 } catch (e) {
                   fail((e as Error).message);
+                } finally {
+                  remove(false);
                 }
               }}
             >
@@ -218,10 +193,12 @@ function Log({ close }: { close: () => void }) {
           </div>
           <input
             className="batchSearch"
+            aria-label="搜索本批曲名或 ID"
             value={q}
             onChange={(e) => search(e.target.value)}
             placeholder="搜索本批曲名或 ID"
           />
+          {!items && !error && <p role="status">正在读取成绩…</p>}
           {results?.slice(0, limit).map((s) => (
             <div className="batchRow" key={scoreKey(s)}>
               <strong>
@@ -254,5 +231,134 @@ function Log({ close }: { close: () => void }) {
         </>
       )}
     </Modal>
+  );
+}
+
+type HistoryPage = { rows: Summary[]; more: boolean };
+async function historyPage(
+  source: string,
+  date: string,
+  before?: number,
+): Promise<HistoryPage> {
+  const params = new URLSearchParams({ paged: "1" });
+  if (source) params.set("source", source);
+  if (before) params.set("before", String(before));
+  let from = "",
+    to = "";
+  if (date) {
+    // Local midnight to local midnight, including 23- and 25-hour days.
+    const start = new Date(date + "T00:00:00");
+    const next = new Date(start);
+    next.setDate(start.getDate() + 1);
+    if (!Number.isFinite(+start) || !Number.isFinite(+next))
+      throw Error("请选择有效的上传日期。");
+    from = start.toISOString();
+    to = next.toISOString();
+    params.set("from", from);
+    params.set("to", to);
+  }
+  if (!showcase) return request<HistoryPage>("uploads?" + params);
+  const all = (await import("./preview")).uploads();
+  const filtered = all
+    .map((b, i) => ({ ...b, id: all.length - i }))
+    .filter(
+      (b) =>
+        (!before || b.id < before) &&
+        (!source || b.source === source) &&
+        (!date || (b.at >= from && b.at < to)),
+    );
+  return { rows: filtered.slice(0, 25), more: filtered.length > 25 };
+}
+function HistoryList({
+  hidden,
+  source,
+  date,
+  select,
+}: {
+  source: string;
+  date: string;
+  select: (b: Summary) => void;
+  hidden: boolean;
+}) {
+  const [rows, set] = useState<Summary[]>([]),
+    [more, showMore] = useState(false),
+    [error, fail] = useState(""),
+    [busy, wait] = useState(true);
+  const pending = useRef(false);
+  const seq = useRef(0);
+  async function list(before?: number) {
+    if (pending.current) return;
+    pending.current = true;
+    const id = ++seq.current;
+    wait(true);
+    fail("");
+    try {
+      const page = await historyPage(source, date, before);
+      if (id !== seq.current) return;
+      set((prev) => (before ? [...prev, ...page.rows] : page.rows));
+      showMore(page.more);
+    } catch (e) {
+      if (id === seq.current) fail((e as Error).message);
+    } finally {
+      if (id === seq.current) {
+        pending.current = false;
+        wait(false);
+      }
+    }
+  }
+  useEffect(() => {
+    list();
+    return () => {
+      seq.current++;
+      pending.current = false;
+    };
+  }, [source, date]);
+  if (hidden) return null;
+  return (
+    <>
+      <div role="status" className="historyCount">
+        {busy
+          ? "正在读取…"
+          : rows.length
+            ? (more ? "已显示 " : "共 ") + rows.length + " 批"
+            : error
+              ? ""
+              : source || date
+                ? "没有符合筛选条件的上传记录"
+                : "暂无上传记录"}
+      </div>
+      {rows.map((b) => (
+        <button className="batchRow" key={b.id} onClick={() => select(b)}>
+          <strong>
+            {sources[b.source]} · {b.count} 条
+          </strong>
+          <time>{stamp(b.at)}</time>
+          <small>
+            {b.added == null
+              ? "已提交"
+              : "新增 " + b.added + " · 达成率提升 " + b.improved}
+            {b.delta != null && (
+              <b>
+                {" "}
+                · Rating {b.delta >= 0 ? "+" : ""}
+                {b.delta}
+              </b>
+            )}
+            　查看明细 ›
+          </small>
+        </button>
+      ))}
+
+      {error && <p role="alert">{error}</p>}
+      {(more || error) && (
+        <button
+          className="textButton"
+          disabled={busy}
+          onClick={() => list(rows.at(-1)?.id)}
+        >
+          {error ? "重新加载" : "更早记录"}
+        </button>
+      )}
+    </>
   );
 }

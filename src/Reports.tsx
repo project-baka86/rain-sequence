@@ -1,3 +1,4 @@
+import { period } from "../shared/lab";
 import { useState, useEffect } from "react";
 import { Modal, request, showcase, coverPath, inlineImage } from "./ui";
 import {
@@ -254,23 +255,57 @@ export function SongLog({
     </div>
   );
 }
-export function Reports({ p, catalog }: { p: Profile; catalog: Song[] }) {
-  const [mode, show] = useState(""),
-    [year, pick] = useState(new Date().getFullYear());
+type ReportProps = { p: Profile; catalog: Song[]; initial?: string };
+const modes = ["今日出勤", "周报", "月报", "年度报告"];
+export function Reports(props: ReportProps) {
+  return <ReportPicker key={props.initial} {...props} />;
+}
+function ReportPicker({ p, catalog, initial = "" }: ReportProps) {
+  const [mode, show] = useState(modes.includes(initial) ? initial : "");
+  return (
+    <div className="plus">
+      {(initial ? modes : ["今日出勤", "年度报告"]).map((m) => (
+        <button key={m} onClick={() => show(m)}>
+          {m}
+        </button>
+      ))}
+      {mode && (
+        <Modal title={mode} onClose={() => show("")}>
+          <div className="plus">
+            <div role="group" aria-label="报告周期">
+              {modes.map((m) => (
+                <button
+                  key={m}
+                  aria-pressed={mode === m}
+                  onClick={() => show(m)}
+                >
+                  {m}
+                </button>
+              ))}
+            </div>
+            <ReportBody key={mode} p={p} catalog={catalog} mode={mode} />
+          </div>
+        </Modal>
+      )}
+    </div>
+  );
+}
+function ReportBody({ p, catalog, mode }: ReportProps & { mode: string }) {
+  const today = new Date();
+  const [year, pick] = useState(today.getFullYear());
+  const [from, to] = period(mode, year, today);
+  const start = from.toISOString(),
+    end = to.toISOString();
   const [change, update] = useState("");
+  const [waiting, wait] = useState(p.source === "adx" || p.source === "local");
   useEffect(() => {
     let live = true;
     update("");
-    if (!mode || !["local", "adx"].includes(p.source)) return;
-    const now = new Date();
-    const from =
-      mode === "今日出勤"
-        ? new Date(now.getFullYear(), now.getMonth(), now.getDate())
-        : new Date(year, 0, 1);
-    const to =
-      mode === "今日出勤"
-        ? new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1)
-        : new Date(year + 1, 0, 1);
+    if (!["local", "adx"].includes(p.source)) {
+      wait(false);
+      return;
+    }
+    wait(true);
     async function read() {
       if (showcase) {
         const rows = (await import("./preview"))
@@ -278,8 +313,8 @@ export function Reports({ p, catalog }: { p: Profile; catalog: Song[] }) {
           .filter(
             (b) =>
               b.source === p.source &&
-              new Date(b.at) >= from &&
-              new Date(b.at) < to &&
+              b.at >= start &&
+              b.at < end &&
               b.delta != null,
           );
         return {
@@ -293,8 +328,8 @@ export function Reports({ p, catalog }: { p: Profile; catalog: Song[] }) {
           p.source +
           "?" +
           new URLSearchParams({
-            from: from.toISOString(),
-            to: to.toISOString(),
+            from: start,
+            to: end,
           }),
       );
     }
@@ -313,23 +348,24 @@ export function Reports({ p, catalog }: { p: Profile; catalog: Song[] }) {
       })
       .catch(() => {
         if (live) update("无法读取上传统计");
+      })
+      .finally(() => {
+        if (live) wait(false);
       });
     return () => {
       live = false;
     };
-  }, [p, mode, year]);
-  const today = new Date(),
-    day = (x: Score) => new Date(x.time!).toLocaleDateString();
+  }, [p.source, start, end]);
+  const day = (x: Score) => new Date(x.time!).toLocaleDateString();
   const times = new Map<string, Score>();
   for (const s of [...p.recent, ...p.scores])
     if (s.time && Number.isFinite(Date.parse(s.time)))
       times.set(scoreKey(s) + s.time, s);
   const rows = [...times.values()]
-    .filter((x) =>
-      mode === "今日出勤"
-        ? day(x) === today.toLocaleDateString()
-        : new Date(x.time!).getFullYear() === year,
-    )
+    .filter((x) => {
+      const t = new Date(x.time!);
+      return t >= from && t < to;
+    })
     .sort((a, b) => Date.parse(a.time!) - Date.parse(b.time!));
   const freq = new Map<string, number>();
   let mins = 0;
@@ -341,25 +377,40 @@ export function Reports({ p, catalog }: { p: Profile; catalog: Song[] }) {
     }
   });
   const popular = [...freq].sort((a, b) => b[1] - a[1])[0];
-  const trend = p.trend.filter((x) => new Date(x.date).getFullYear() === year);
+  const dateOf = (d: string) =>
+    new Date(/^\d{4}-\d{2}-\d{2}$/.test(d) ? d + "T00:00:00" : d);
+  const trend = p.trend
+    .filter((x) => {
+      const t = dateOf(x.date);
+      return t >= from && t < to;
+    })
+    .sort((a, b) => +dateOf(a.date) - +dateOf(b.date));
+  const label = (d: Date) => d.toLocaleDateString("zh-CN");
+  const range =
+    mode === "今日出勤"
+      ? label(from)
+      : label(from) + " – " + label(new Date(+to - 1));
+
   const sessions = new Set(rows.map(day)).size;
   const ap = rows.filter((s) => s.fc.startsWith("ap")).length;
   const summary = [
     mode === "年度报告"
       ? year +
         " · " +
-        (rows.length && ap / rows.length > 0.1
-          ? "精度派"
-          : sessions > 30
-            ? "常驻玩家"
-            : "探索派")
-      : today.toLocaleDateString(),
+        (!rows.length
+          ? "暂无游玩记录"
+          : ap / rows.length > 0.1
+            ? "精度派"
+            : sessions > 30
+              ? "常驻玩家"
+              : "探索派")
+      : range,
     sessions + " 天 · " + rows.length + " 条游玩记录",
     "FC 以上 " + rows.filter((s) => !!s.fc).length + "  /  AP 以上 " + ap,
     "连续游玩时长约 " + Math.round(mins) + " 分钟",
     "高频曲目 · " + (popular ? popular[0] + " × " + popular[1] : "暂无"),
   ];
-  if (mode === "年度报告" && trend.length >= 2)
+  if (trend.length >= 2)
     summary.push("Rating " + trend[0].total + " → " + trend.at(-1)!.total);
   if (change) summary.push(change);
   function save() {
@@ -372,60 +423,60 @@ export function Reports({ p, catalog }: { p: Profile; catalog: Song[] }) {
     download(c, mode);
   }
   return (
-    <div className="plus">
-      <button onClick={() => show("今日出勤")}>今日出勤</button>
-      <button onClick={() => show("年度报告")}>年度报告</button>
-      {mode && (
-        <Modal title={mode} onClose={() => show("")}>
-          <div className="plus">
-            {mode === "年度报告" && (
-              <select
-                aria-label="报告年份"
-                value={year}
-                onChange={(e) => pick(+e.target.value)}
-              >
-                {[
-                  ...new Set([
-                    today.getFullYear(),
-                    ...[...times.values()].map((x) =>
-                      new Date(x.time!).getFullYear(),
-                    ),
-                  ]),
-                ].map((y) => (
-                  <option key={y}>{y}</option>
-                ))}
-              </select>
-            )}
-            <section key={year}>
-              {summary.map((t) => (
-                <h3 key={t}>{t}</h3>
-              ))}
-            </section>
-            <p>
-              上传增量按保留批次的上传日期统计，首次建档从 0
-              起算。游玩统计仅使用当前档案带时间的成绩与近期记录，同谱同时间去重。超过
-              30 分钟的间隔不计入时长，缺少完整记录时仅供参考。
-            </p>
-            <button onClick={save}>导出报告 PNG</button>
-            <h3>今日推荐练习</h3>
-            {suggestions(p, catalog)
-              .slice(0, 3)
-              .map((x) => (
-                <p key={scoreKey(x.s)}>
-                  {x.s.title} · {x.target}% · +{x.gain} RA
-                </p>
-              ))}
-            {rows
-              .slice()
-              .reverse()
-              .map((s, i) => (
-                <p key={i}>
-                  {stamp(s.time!)} · {s.title} · {s.achievement.toFixed(4)}%
-                </p>
-              ))}
-          </div>
-        </Modal>
+    <>
+      {mode === "年度报告" && (
+        <select
+          aria-label="报告年份"
+          value={year}
+          onChange={(e) => pick(+e.target.value)}
+        >
+          {[
+            ...new Set([
+              today.getFullYear(),
+              ...p.trend
+                .map((x) => dateOf(x.date).getFullYear())
+                .filter(Number.isFinite),
+              ...[...times.values()].map((x) =>
+                new Date(x.time!).getFullYear(),
+              ),
+            ]),
+          ]
+            .sort((a, b) => b - a)
+            .map((y) => (
+              <option key={y}>{y}</option>
+            ))}
+        </select>
       )}
-    </div>
+      <section key={year}>
+        {summary.map((t) => (
+          <h3 key={t}>{t}</h3>
+        ))}
+      </section>
+      <p>
+        上传增量按保留批次的上传日期统计，首次建档从 0
+        起算。游玩统计仅使用当前档案带时间的成绩与近期记录，同谱同时间去重。超过
+        30 分钟的间隔不计入时长，缺少完整记录时仅供参考。
+      </p>
+      {waiting && <p role="status">正在汇总本期上传记录…</p>}
+      <button disabled={waiting} onClick={save}>
+        导出报告 PNG
+      </button>
+      <h3>今日推荐练习</h3>
+      {suggestions(p, catalog)
+        .slice(0, 3)
+        .map((x) => (
+          <p key={scoreKey(x.s)}>
+            {x.s.title} · {x.target}% · +{x.gain} RA
+          </p>
+        ))}
+      {rows
+        .slice()
+        .reverse()
+        .map((s, i) => (
+          <p key={i}>
+            {stamp(s.time!)} · {s.title} · {s.achievement.toFixed(4)}%
+          </p>
+        ))}
+    </>
   );
 }

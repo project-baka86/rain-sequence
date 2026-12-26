@@ -1,4 +1,4 @@
-# maiPulse 1.5 开发者指南
+# maiPulse 1.6 开发者指南
 
 这份指南对应 React + TypeScript 前端和 Node.js + Express + SQLite 服务。先跑通示例，再按需接入落雪和水鱼。仓库自带曲库快照，首次启动不需要机器人、第三方密钥或曲库下载。
 
@@ -261,7 +261,7 @@ Best 50 页包含底力分析、含金量、含水量、推分推荐、等级完
 - src/Planner.tsx 和 shared/planner.ts 按新旧曲分别重排 B15、B35。同谱只取最佳，优先选择差距较小、拟合难度较低、预计收益较高的候选。自动规划采用贪心排序，不保证全局最优。
 - src/axes.json 保存 [CRITLOG](https://critlog.me/en/maimai/songs) 公开谱面投票与分段统计。本次 421 张谱面。六轴按同 Rating 分段中位数与四分位差估计相对表现，按投票量加权，计算相对个人平均的关联，至少匹配 35 张才展示。50 是中性值。样本偏向高难曲，结果只用于练习参考。
 - 国服牌子按合并版本、落雪在库过滤表和目标标记估算。scripts/catalog.ts 同步生成 src/inactive.json。特殊例外、临时撤曲和更新延迟可能与机台不同。
-- 今日出勤和年度报告只统计档案中带时间的可见记录。按本地日历归类，同谱同时间去重，超过 30 分钟的间隔不计入估算时长。上传增量单独按保留批次统计。没有完整流水时不能推断全年真实游玩次数。轻量分享图由浏览器 Canvas 生成，不保存 B50 快照。
+- 日、周、月和年度报告只统计档案中带时间的可见记录。按本地日历归类，同谱同时间去重，超过 30 分钟的间隔不计入估算时长。上传增量单独按保留批次统计。没有完整流水时不能推断全年真实游玩次数。轻量分享图由浏览器 Canvas 生成，不保存 B50 快照。
 - src/Scope.tsx 用谱面时间线做 AB 回放、逐帧定位和小节换算。备注存在本机。难点标记相对最后一处难点排布，点击按节拍定位并提前约两秒。音源起拍和上游解析差异可能需要手动微调。
 
 ## 17. 服务端接口
@@ -289,3 +289,30 @@ curl -fsS -H "Authorization: Bearer $MAI_KEY" https://mai.example.com/api/v1/sco
 每个账号仅一把密钥，重新生成、撤销或改密使旧密钥失效。账号和档案分库存储，备份不包含会话、邮箱验证码与插件密钥。服务器仅同步站内本地和 ADX 档案、社交及账号资料。展示偏好和区间收藏保留在设备上。
 
 测试使用 npm test，覆盖模拟邮件、Turnstile、关系权限、上传隔离和收益计算。浏览器回归使用 APP 指向隔离生产构建，运行 tests/browser.mjs、practice.mjs、settings.mjs、auth.mjs、filters.mjs、mobile-scores.mjs 和 pwa.mjs。不要在真实用户库运行写入测试。
+
+## 18. 实验室与插件功能移植
+
+路由为 `/#lab`。命令参数使用 `#lab?show=` 加 encodeURIComponent 的结果，例如 `/#lab?show=ap50`。加号编码成 %2B。入口 src/Lab.tsx 按需加载。客户端只做命令解析和站内跳转，未知指令作为曲名搜索，不执行代码。README.md 收录可用命令。
+
+- src/LabSearch.tsx 在整合库中检索。相似谱面为基于已有元数据的近似推荐。scripts/catalog.ts 从水鱼、落雪、Miruku 补齐谱师和物量，并按版本顺序保留日版定数发生变化的节点。历史变化图横轴为节点次序。无法匹配的谱面无历史，不以当前定数反推往期数据。
+- shared/lab.ts 中 noteStats 读取 TAP、HOLD、SLIDE、可选 TOUCH、BREAK 数量。按 1、2、3、1、5 加权，单个 TAP GREAT 损失为 20 除以总权重的百分点。其余均完美时，有 BREAK 的理论上限为 101%，没有时为 100%。网站展示等效容错与 DX 星数门槛，未模拟所有 BREAK 判定组合。
+- shared/labRank.ts 按谱面 ID、类型、难度去重，支持分组 B50 或不分组 A50。相邻评级按一档计算。寸止与锁血以万分之一百分点比较，正好达标仅归锁血。合作榜在两份已有档案上选每张谱面的最高单曲 Rating，展示结果由档案完整度与版本决定。
+- src/PracticeRoute.tsx 以账号、来源和玩家标识区分本机路线，保存谱面键、目标和分组。成绩更新后重新计算，缺失的谱面不会自动达标。周报从本地周一零时开始，月报从当月一日零时开始。
+- /api/uploads 支持 paged=1、source、from、to、before，先按归属、来源及 [from,to) 上传时间过滤，再按批次 ID 倒序分页。新格式返回 rows、more。未传 paged=1 的旧客户端仍收到数组。
+
+### 谱面印象
+
+完整版启动时自动在账号库创建 impressions 与 impression_likes。GET /api/impressions/{id}/{type}/{index} 可公开读取，返回 logged 和 rows，每条主帖附最近 5 条回复，最多 30 条主帖。POST 同路径需要站内会话和 X-Mai-Client 请求头。正文以纯文本展示，限 1–200 个字符。
+
+| 操作 | JSON 请求体 |
+| --- | --- |
+| 发帖 | `{"action":"write","text":"副歌开头注意换手"}` |
+| 回复主帖 | `{"action":"write","parent":12,"text":"谢谢提示"}` |
+| 切换点赞 | `{"action":"like","id":12}` |
+| 删除 | `{"action":"delete","id":12}` |
+
+作者与管理员可以删除帖子。删除主帖级联删除回复和点赞，注销删除账号关联内容。封禁会隐藏该用户内容，并撤销设备会话、插件密钥和待验证的邮件码。上线前明确社区规则，安排管理员处理不当内容。静态预览不提供此服务。
+
+### 回归
+
+运行 npm test、npm run build 和 npm run build:preview。以 APP 指向隔离测试服务，分别执行 node tests/lab.mjs 和 node tests/drills.mjs。前者检查实验室、指令路由及固定目标，后者使用合成谱面验证分段练习。其余浏览器测试见第 17 节。

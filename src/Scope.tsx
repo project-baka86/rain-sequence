@@ -1,6 +1,12 @@
+import "./drills.css";
 import { usePrefs, rates, mirrors, mirrorNames } from "./preferences";
 import { useLayoutEffect, useEffect, useRef, useState } from "react";
 import {
+  Bookmark,
+  Repeat2,
+  ChevronDown,
+  Pencil,
+  Trash2,
   Play,
   Pause,
   RotateCcw,
@@ -15,6 +21,10 @@ import { timeline } from "./timeline";
 import { MainRenderer } from "../vendor/maimai-chart-engine/src";
 import { reduced } from "./ui";
 type Track = ReturnType<typeof timeline>;
+function precise(n: number) {
+  const ticks = Math.round(n * 100);
+  return seconds(ticks / 100) + "." + String(ticks % 100).padStart(2, "0");
+}
 const seconds = (n: number) =>
   Math.floor(n / 60) + ":" + String(Math.floor(n % 60)).padStart(2, "0");
 type Mirror = "none" | "horizontal" | "vertical" | "rotate180";
@@ -140,12 +150,7 @@ export default function Scope({
       </div>
     );
   return (
-    <Deck
-      jump={jump}
-      expandControl={expandControl}
-      track={track}
-      id={file % 10000}
-    />
+    <Deck jump={jump} expandControl={expandControl} track={track} id={file} />
   );
 }
 function Deck({
@@ -175,20 +180,62 @@ function Deck({
     [b, end] = useState(track.duration),
     [looping, repeat] = useState(false),
     [measure, bar] = useState(1);
-  const key = "practice:" + id + ":" + track.chart.difficulty;
+  const key = "practice:v2:" + id + ":" + track.chart.difficulty;
+  const legacy = "practice:" + (id % 10000) + ":" + track.chart.difficulty;
+  const panel = useRef<HTMLDetailsElement>(null);
   type Mark = { a: number; b: number; note: string };
   const [marks, save] = useState<Mark[]>(() => {
     try {
-      return JSON.parse(localStorage.getItem(key) || "[]");
+      const rows: unknown = JSON.parse(
+        localStorage.getItem(key) ?? localStorage.getItem(legacy) ?? "[]",
+      );
+      return Array.isArray(rows)
+        ? rows.filter(
+            (m) =>
+              m &&
+              Number.isFinite(m.a) &&
+              Number.isFinite(m.b) &&
+              m.a >= 0 &&
+              m.b - m.a >= 0.1 &&
+              m.b <= track.duration &&
+              typeof m.note === "string",
+          )
+        : [];
     } catch {
       return [];
     }
   });
-  function update(v: Mark[]) {
-    localStorage.setItem(key, JSON.stringify(v));
-    save(v);
+  const [editing, edit] = useState<number | null>(null);
+  const [draft, write] = useState("");
+  const [message, tell] = useState("");
+  function update(rows: Mark[]) {
+    try {
+      localStorage.setItem(key, JSON.stringify(rows));
+      save(rows);
+      edit(null);
+      return true;
+    } catch {
+      tell("无法保存，请检查浏览器存储空间与权限。");
+      return false;
+    }
+  }
+  function adjust(point: "A" | "B", n: number) {
+    if (
+      n < 0 ||
+      n > track.duration ||
+      (point === "A" ? b - n : n - a) < 0.1 - 1e-8
+    ) {
+      tell("区间应在歌曲内，且 B 至少比 A 晚 0.1 秒。");
+      return;
+    }
+    tell("");
+    if (point === "A") start(n);
+    else end(n);
+    run(false);
+    seek(n);
   }
   function segment(from: number, to: number) {
+    tell("");
     const x = Math.max(0, Math.min(track.duration - 0.2, from));
     start(x);
     end(Math.min(track.duration, Math.max(x + 0.2, to)));
@@ -197,12 +244,14 @@ function Deck({
   }
   useEffect(() => {
     if (jump && Number.isFinite(jump.beat)) {
+      if (panel.current) panel.current.open = true;
       const at = track.secondsAt(jump.beat);
       segment(at - 2, at + 5);
       run(false);
     }
   }, [jump]);
   function seek(v: number) {
+    if (!Number.isFinite(v)) return;
     const n = Math.min(track.duration, Math.max(0, v));
     now.current = n;
     stamp(n);
@@ -211,6 +260,7 @@ function Deck({
 
   useEffect(() => {
     if (!playing) return;
+    if (looping && (now.current < a || now.current >= b)) seek(a);
     const sound = audio.current!;
     let last = performance.now(),
       frame = 0,
@@ -228,8 +278,13 @@ function Deck({
           ? sound.currentTime
           : now.current + ((t - last) * rate) / 1000;
       last = t;
-      if (looping && n >= b) {
+      if (looping && (n >= b || n < a - 0.002)) {
+        const ended = sound.ended;
         seek(a);
+        if (ended && !failed && a < sound.duration)
+          sound.play().catch(() => {
+            if (live) offline(true);
+          });
         frame = requestAnimationFrame(loop);
         return;
       }
@@ -253,7 +308,7 @@ function Deck({
           ref={audio}
           preload="none"
           muted={mute}
-          src={"https://assets2.lxns.net/maimai/music/" + id + ".mp3"}
+          src={"https://assets2.lxns.net/maimai/music/" + (id % 10000) + ".mp3"}
           onError={() => offline(true)}
         />
         <ChartSurface
@@ -269,6 +324,16 @@ function Deck({
       </div>
       <div className="transport">
         <div className="scrub">
+          {looping && (
+            <span
+              className="loopBand"
+              aria-hidden="true"
+              style={{
+                left: (100 * a) / track.duration + "%",
+                right: 100 * (1 - b / track.duration) + "%",
+              }}
+            />
+          )}
           {track.density.map((n, i) => (
             <i
               key={i}
@@ -289,17 +354,30 @@ function Deck({
             max={track.duration}
             step=".01"
             value={time}
-            onChange={(e) => seek(+e.target.value)}
+            onChange={(e) => {
+              const x = +e.target.value;
+              if (x < a || x >= b) repeat(false);
+              seek(x);
+            }}
           />
         </div>
         <div className="deckRow">
           <time>
             {seconds(time)} / {seconds(track.duration)}
           </time>
-          <button aria-label="回到开头" onClick={() => seek(0)}>
+          <button
+            aria-label="回到开头"
+            onClick={() => {
+              repeat(false);
+              seek(0);
+            }}
+          >
             <RotateCcw size={17} />
           </button>
-          <button aria-label="后退五秒" onClick={() => seek(time - 5)}>
+          <button
+            aria-label="后退五秒"
+            onClick={() => seek(looping ? Math.max(a, time - 5) : time - 5)}
+          >
             <SkipBack size={19} />
           </button>
           <button
@@ -316,7 +394,10 @@ function Deck({
               <Play fill="currentColor" />
             )}
           </button>
-          <button aria-label="前进五秒" onClick={() => seek(time + 5)}>
+          <button
+            aria-label="前进五秒"
+            onClick={() => seek(looping ? Math.min(b, time + 5) : time + 5)}
+          >
             <SkipForward size={19} />
           </button>
           <button
@@ -383,101 +464,212 @@ function Deck({
           </button>
           {expandControl}
         </div>
-        <div className="plus drills">
-          <details open={!!jump || undefined}>
+        <div className="drills">
+          <details ref={panel}>
             <summary>
-              分段练习 · {seconds(a)} – {seconds(b)} {looping ? "循环中" : ""}
+              <Repeat2 size={17} /> 分段练习{" "}
+              <span>
+                {looping ? "循环中 · " : ""}
+                {(b - a).toFixed(2)} 秒
+              </span>
+              <ChevronDown size={16} />
             </summary>
-            <button
-              onClick={() => {
-                run(false);
-                seek(time - 1 / 60);
-              }}
-            >
-              −1 帧
-            </button>
-            <button
-              onClick={() => {
-                run(false);
-                seek(time + 1 / 60);
-              }}
-            >
-              +1 帧
-            </button>
-            <button
-              onClick={() => {
-                if (time < b - 0.1) start(time);
-              }}
-            >
-              设为 A
-            </button>
-            <button
-              onClick={() => {
-                if (time > a + 0.1) end(time);
-              }}
-            >
-              设为 B
-            </button>
-            <button
-              aria-pressed={looping}
-              onClick={() => {
-                if (!looping) seek(a);
-                repeat(!looping);
-              }}
-            >
-              AB 循环
-            </button>
-            <button
-              onClick={() => {
-                const peak =
-                  (track.density.indexOf(high) * track.duration) / 100;
-                segment(peak - 3, peak + 5);
-              }}
-            >
-              循环最密段
-            </button>
-            <div>
-              <input
-                aria-label="目标小节"
-                style={{ width: 90 }}
-                type="number"
-                min="1"
-                max={track.chart.measures}
-                value={measure}
-                onChange={(e) => bar(+e.target.value)}
-              />
-              <button
-                onClick={() => {
-                  repeat(false);
-                  seek(track.secondsAt(Math.max(1, measure) * 4));
-                }}
-              >
-                跳至小节
-              </button>
-              <button
-                onClick={() => {
-                  const note = prompt(
-                    "输入左右手分工或练习备注",
-                    "左手 / 右手",
+            <div className="drillBody">
+              <div className="drillDuo">
+                {(["A", "B"] as const).map((point) => {
+                  const t = point === "A" ? a : b;
+                  return (
+                    <div className="drillPoint" key={point}>
+                      <button
+                        onClick={() => {
+                          run(false);
+                          seek(t);
+                        }}
+                        aria-label={"定位到 " + point}
+                      >
+                        <strong>{point}</strong> {precise(t)}
+                      </button>
+                      <div>
+                        <button
+                          aria-label={point + " 提前 0.1 秒"}
+                          onClick={() => adjust(point, Math.max(0, t - 0.1))}
+                        >
+                          −
+                        </button>
+                        <button onClick={() => adjust(point, time)}>
+                          设为 {point}
+                        </button>
+                        <button
+                          aria-label={point + " 延后 0.1 秒"}
+                          onClick={() =>
+                            adjust(point, Math.min(track.duration, t + 0.1))
+                          }
+                        >
+                          ＋
+                        </button>
+                      </div>
+                    </div>
                   );
-                  if (note !== null)
-                    update([...marks, { a, b, note: note.slice(0, 120) }]);
-                }}
-              >
-                收藏区间
-              </button>
-            </div>
-            {marks.map((m, i) => (
-              <div key={i}>
-                <button onClick={() => segment(m.a, m.b)}>
-                  {seconds(m.a)}–{seconds(m.b)} · {m.note}
+                })}
+              </div>
+              <div className="drillFrames">
+                <button
+                  onClick={() => {
+                    run(false);
+                    seek(time - 1 / 60);
+                  }}
+                >
+                  −1 帧
                 </button>
-                <button onClick={() => update(marks.filter((_, j) => i !== j))}>
-                  移除
+                <time>{precise(time)}</time>
+                <button
+                  onClick={() => {
+                    run(false);
+                    seek(time + 1 / 60);
+                  }}
+                >
+                  +1 帧
                 </button>
               </div>
-            ))}
-            <p>逐帧步进为 1/60 秒。难点定位按谱面节拍预留约 2 秒起手时间。</p>
+              <div className="drillDuo">
+                <button
+                  aria-pressed={looping}
+                  onClick={() => {
+                    if (!looping) seek(a);
+                    repeat(!looping);
+                  }}
+                >
+                  AB 循环
+                </button>
+                <button
+                  onClick={() => {
+                    const peak =
+                      ((track.density.indexOf(high) + 0.5) * track.duration) /
+                      track.density.length;
+                    segment(peak - 3, peak + 5);
+                  }}
+                >
+                  循环最密段
+                </button>
+              </div>
+              <div className="drillJump">
+                <input
+                  aria-label="目标小节"
+                  type="number"
+                  min="1"
+                  max={track.chart.measures}
+                  value={measure || ""}
+                  onChange={(e) => bar(+e.target.value)}
+                />
+                <button
+                  onClick={() => {
+                    if (
+                      !Number.isInteger(measure) ||
+                      measure < 1 ||
+                      measure > track.chart.measures
+                    ) {
+                      tell(
+                        "请输入 1 到 " +
+                          track.chart.measures +
+                          " 之间的整数小节。",
+                      );
+                      return;
+                    }
+                    tell("");
+                    repeat(false);
+                    seek(track.secondsAt(measure * 4));
+                  }}
+                >
+                  跳至小节
+                </button>
+                <button
+                  onClick={() => {
+                    edit(-1);
+                    write("");
+                    tell("");
+                  }}
+                >
+                  <Bookmark size={14} />
+                  收藏区间
+                </button>
+              </div>
+              {editing !== null && (
+                <form
+                  className="drillEdit"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const edited = editing < 0 ? { a, b } : marks[editing];
+                    const mark = {
+                      ...edited,
+                      note: draft.trim() || "分段练习",
+                    };
+                    if (
+                      update(
+                        editing < 0
+                          ? [...marks, mark]
+                          : marks.map((m, i) => (i === editing ? mark : m)),
+                      )
+                    )
+                      tell("已保存到此浏览器。");
+                  }}
+                >
+                  <label>
+                    {editing < 0 ? "新建练习区间" : "编辑区间备注"} ·{" "}
+                    {precise(editing < 0 ? a : marks[editing].a)} –{" "}
+                    {precise(editing < 0 ? b : marks[editing].b)}
+                    <input
+                      autoFocus
+                      placeholder="左手起拍，右手接星星…"
+                      value={draft}
+                      maxLength={120}
+                      onChange={(e) => write(e.target.value)}
+                      aria-label="练习备注"
+                    />
+                  </label>
+                  <div className="drillDuo">
+                    <button type="button" onClick={() => edit(null)}>
+                      取消
+                    </button>
+                    <button type="submit">保存备注</button>
+                  </div>
+                </form>
+              )}
+              {message && <p role="status">{message}</p>}
+              {marks.length > 0 && <strong>本机收藏 · {marks.length}</strong>}
+              {marks.map((m, i) => (
+                <div className="drillMark" key={i}>
+                  <button onClick={() => segment(m.a, m.b)}>
+                    <b>{m.note || "分段练习"}</b>
+                    <time>
+                      {precise(m.a)} – {precise(m.b)}
+                    </time>
+                  </button>
+                  <button
+                    aria-label="编辑备注"
+                    onClick={() => {
+                      edit(i);
+                      write(m.note);
+                      tell("");
+                    }}
+                  >
+                    <Pencil size={16} />
+                  </button>
+                  <button
+                    aria-label="移除区间"
+                    onClick={() => {
+                      if (update(marks.filter((_, j) => i !== j)))
+                        tell("已移除收藏。");
+                    }}
+                  >
+                    <Trash2 size={16} />
+                  </button>
+                </div>
+              ))}
+              <small>
+                点时间定位，± 微调 0.1 秒。逐帧步进为 1/60
+                秒。拖动到区间外会退出循环。
+              </small>
+            </div>
           </details>
         </div>
       </div>

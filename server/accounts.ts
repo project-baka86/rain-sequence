@@ -43,10 +43,9 @@ export function registerAccounts(
   db.exec(`PRAGMA journal_mode=WAL;
  CREATE TABLE IF NOT EXISTS accounts(id TEXT PRIMARY KEY,name TEXT NOT NULL COLLATE NOCASE UNIQUE,salt TEXT NOT NULL,hash BLOB NOT NULL);
  CREATE TABLE IF NOT EXISTS sessions(key TEXT PRIMARY KEY,account TEXT NOT NULL REFERENCES accounts(id),expires INTEGER NOT NULL);
- CREATE INDEX IF NOT EXISTS expires_at ON sessions(expires);`);
-  const active = db.prepare(
-    "SELECT id,name FROM accounts JOIN sessions ON accounts.id=sessions.account WHERE sessions.key=? AND expires>?",
-  );
+ CREATE INDEX IF NOT EXISTS expires_at ON sessions(expires);
+ CREATE INDEX IF NOT EXISTS sessions_by_account ON sessions(account);`);
+
   const remove = db.prepare("DELETE FROM sessions WHERE key=? OR expires<=?");
   function current(req: Request) {
     const key = sessionKey(req);
@@ -74,14 +73,19 @@ export function registerAccounts(
     });
     res.json({ name });
   }
-  const limit = rateLimit({
-    windowMs: 15 * 60 * 1000,
-    limit: 20,
-    standardHeaders: true,
-    legacyHeaders: false,
-    message: { error: "尝试次数过多，请稍后再试。" },
-  });
-  const hub = community(app, db, sessionKey, limit, derive, store);
+  // Each call allocates a separate IP counter. Normal usage must not consume login attempts.
+  const throttle = (limit = 20, windowMs = 15 * 60 * 1000) =>
+    rateLimit({
+      windowMs,
+      limit,
+      standardHeaders: true,
+      legacyHeaders: false,
+      message: { error: "尝试次数过多，请稍后再试。" },
+    });
+  const hub = community(app, db, sessionKey, throttle, derive, store);
+  const active = db.prepare(
+    "SELECT a.id,a.name FROM accounts a JOIN sessions s ON a.id=s.account JOIN member m ON m.id=a.id WHERE s.key=? AND s.expires>? AND m.blocked=0",
+  );
   app.get("/api/account", (req, res) => {
     const user = current(req);
     if (!user && sessionKey(req))
@@ -96,7 +100,7 @@ export function registerAccounts(
   for (const action of ["login", "register"]) {
     app.post(
       "/api/account/" + action,
-      limit,
+      throttle(),
       express.json({ limit: "4kb" }),
       async (req, res) => {
         const name =

@@ -67,6 +67,8 @@ for (const r of fish) {
       level: r.level[j],
       level_value: ds,
       native: ds,
+      charter: r.charts[j]?.charter,
+      notes: r.charts[j]?.notes,
       version: ver(i.from),
       origin: "水鱼",
     }),
@@ -83,6 +85,8 @@ for (const r of lx.songs) {
       );
       if (found && found.native) {
         found.version = d.version;
+        if (!found.charter || found.charter === "-")
+          found.charter = d.note_designer;
         continue;
       }
       const c = {
@@ -92,6 +96,7 @@ for (const r of lx.songs) {
         native: d.level_value,
         version: d.version,
         origin: "落雪",
+        charter: d.note_designer,
       };
       if (found) Object.assign(found, c);
       else s.difficulties[t].push(c);
@@ -149,7 +154,7 @@ for (const song of m.songs) {
       ...new Set([...(s.aliases || []), ...(aliases.get(song.id) || [])]),
     ];
     const list = s.difficulties[t];
-    const existing = list.find((c) => c.difficulty === index);
+    let existing = list.find((c) => c.difficulty === index);
     if (!existing) {
       const chart: Chart = {
         difficulty: index,
@@ -160,6 +165,7 @@ for (const song of m.songs) {
         jp: d.version,
       };
       list.push(chart);
+      existing = chart;
     } else {
       existing.jp = d.version;
       if (party) continue;
@@ -179,6 +185,18 @@ for (const song of m.songs) {
       if (before > 0) existing.level_value = before;
       if (after > 0) existing.after = after;
     }
+    if (!existing.charter || existing.charter === "-")
+      existing.charter = d.noteDesigner;
+    const n = d.noteCounts;
+    if (!existing.notes && n && n.total > 0)
+      existing.notes = [n.tap, n.hold, n.slide, n.touch ?? 0, n.break];
+    const history: [string, number][] = [];
+    for (const version of versions) {
+      const value = d.multiverInternalLevelValue?.[version];
+      if (Number.isFinite(value) && value > 0 && history.at(-1)?.[1] !== value)
+        history.push([version, value]);
+    }
+    if (history.length > 1) existing.history = history;
   }
 }
 const songs = [...library.values()].filter(

@@ -1,3 +1,6 @@
+import { Impressions } from "./Impressions";
+import { ChartFacts } from "./LabTools";
+import { PracticeRoute } from "./PracticeRoute";
 import { Insights } from "./Insights";
 import { UploadLog } from "./History";
 import { usePrefs, portrait, scoreOrders } from "./preferences";
@@ -365,8 +368,8 @@ export function Overview({
   onBest: GoBest;
   onGrade: (g: string) => void;
 }) {
-  const [layout, arrange] = useState(
-    () => localStorage.getItem("dashboard") || "1110",
+  const [layout, arrange] = useState(() =>
+    (localStorage.getItem("dashboard") || "1110").padEnd(5, "1"),
   );
   function flip(i: number) {
     const next =
@@ -384,17 +387,22 @@ export function Overview({
         <Reports p={p} catalog={catalog} />
         <details className="plus">
           <summary>首页布局</summary>
-          {["最近成绩", "趋势图", "评级分布", "分布优先"].map((v, i) => (
-            <button
-              key={v}
-              aria-pressed={layout[i] === "1"}
-              onClick={() => flip(i)}
-            >
-              {v}
-            </button>
-          ))}
+          {["最近成绩", "趋势图", "评级分布", "分布优先", "练习路线"].map(
+            (v, i) => (
+              <button
+                key={v}
+                aria-pressed={layout[i] === "1"}
+                onClick={() => flip(i)}
+              >
+                {v}
+              </button>
+            ),
+          )}
         </details>
       </div>
+      {layout[4] === "1" && (
+        <PracticeRoute p={p} catalog={catalog} inspect={inspect} />
+      )}
       <div
         className="dashboard"
         style={
@@ -549,7 +557,12 @@ function Best({
   return (
     <div className="best">
       <Hero p={p} onBest={(fresh) => pick(fresh ? 1 : 0)} />
-      <Insights profile={p} catalog={catalog} inspect={inspect} />
+      <Insights
+        initial={initial}
+        profile={p}
+        catalog={catalog}
+        inspect={inspect}
+      />
       <div className="listHeader card">
         <Segments items={["旧曲 B35", "新曲 B15"]} active={tab} select={pick} />
         <div className="bestTotal">
@@ -1168,6 +1181,7 @@ export function Detail({
           )}
         </div>
       )}
+      {d && <ChartFacts chart={d} />}
       {song &&
         (["standard", "dx"] as const).map((t) =>
           song.difficulties[t].length ? (
@@ -1227,6 +1241,9 @@ export function Detail({
             </div>
           ) : null,
         )}
+      {active && (
+        <Impressions key={"print" + scoreKey(active)} chart={active} />
+      )}
       {active && <SongLog key={scoreKey(active)} chart={active} />}
       {active && canPlay(active) && <Breakdown chart={active} />}
       {song?.aliases?.length ? (

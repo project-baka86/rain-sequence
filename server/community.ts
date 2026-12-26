@@ -3,7 +3,7 @@ import express from "express";
 import type { Express, Request, RequestHandler } from "express";
 import { DatabaseSync } from "node:sqlite";
 import { randomBytes, createHash, timingSafeEqual } from "node:crypto";
-import { InputError } from "./charts.ts";
+import { InputError, byId } from "./charts.ts";
 import type { openArchive } from "./archive.ts";
 import { scoreKey } from "../shared/model.ts";
 const hash = (s: string) => createHash("sha256").update(s).digest("hex");
@@ -14,7 +14,7 @@ export function community(
   app: Express,
   db: DatabaseSync,
   session: (req: Request) => string,
-  limit: RequestHandler,
+  throttle: (limit?: number, windowMs?: number) => RequestHandler,
   derive: (s: string, salt: string) => Promise<Buffer>,
   store?: ReturnType<typeof openArchive>,
 ) {
@@ -24,16 +24,37 @@ CREATE TABLE IF NOT EXISTS devices(key TEXT PRIMARY KEY REFERENCES sessions ON D
 CREATE TABLE IF NOT EXISTS links(src TEXT REFERENCES accounts ON DELETE CASCADE,dst TEXT REFERENCES accounts ON DELETE CASCADE,PRIMARY KEY(src,dst));
 CREATE TABLE IF NOT EXISTS site(k TEXT PRIMARY KEY,v TEXT);
 CREATE TABLE IF NOT EXISTS apikeys(account TEXT PRIMARY KEY REFERENCES accounts ON DELETE CASCADE,token TEXT UNIQUE);
-INSERT OR IGNORE INTO member(id) SELECT id FROM accounts;`);
+CREATE TABLE IF NOT EXISTS impressions(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,chart TEXT NOT NULL,
+  author TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+  parent INTEGER REFERENCES impressions(id) ON DELETE CASCADE,
+  text TEXT NOT NULL CHECK(length(text) BETWEEN 1 AND 200), at TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS impressions_chart ON impressions(chart,parent,id);
+CREATE INDEX IF NOT EXISTS impressions_author ON impressions(author);
+CREATE INDEX IF NOT EXISTS impressions_parent ON impressions(parent);
+CREATE TABLE IF NOT EXISTS impression_likes(
+  post INTEGER NOT NULL REFERENCES impressions(id) ON DELETE CASCADE,
+  account TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,PRIMARY KEY(post,account));
+CREATE INDEX IF NOT EXISTS impression_likes_account ON impression_likes(account);
+CREATE INDEX IF NOT EXISTS incoming_links ON links(dst,src);
+INSERT OR IGNORE INTO member(id) SELECT id FROM accounts;
+DELETE FROM apikeys WHERE account IN (SELECT id FROM member WHERE blocked=1);
+DELETE FROM mailcodes WHERE account IN (SELECT id FROM member WHERE blocked=1);
+DELETE FROM sessions WHERE account IN (SELECT id FROM member WHERE blocked=1);`);
   const mail = !!(env.RESEND_API_KEY && env.MAIL_FROM);
-  function actor(req: Request) {
+  function identity(req: Request) {
+    if (!session(req)) return;
     const u = db
       .prepare(
         "SELECT a.id,a.name,m.email,m.share,m.bio FROM accounts a JOIN member m ON m.id=a.id JOIN sessions s ON s.account=a.id WHERE s.key=? AND s.expires>? AND m.blocked=0",
       )
       .get(session(req), Date.now());
+    if (u) return { ...u, id: String(u.id), name: String(u.name) };
+  }
+  function actor(req: Request) {
+    const u = identity(req);
     if (!u) throw new InputError("请先登录。", 401);
-    return { ...u, id: String(u.id), name: String(u.name) };
+    return u;
   }
   const setting = (k: string) =>
     String(db.prepare("SELECT v FROM site WHERE k=?").get(k)?.v ?? "");
@@ -44,6 +65,90 @@ INSERT OR IGNORE INTO member(id) SELECT id FROM accounts;`);
     captcha: env.TURNSTILE_SITE_KEY || "",
   });
   const json = express.json({ limit: "5kb" });
+  // Reply threads are one level deep. Each indexed lookup reads a bounded page.
+  const impressions = "/api/impressions/:id/:type/:index";
+  function chartKey(req: Request) {
+    const { id, type, index } = req.params;
+    if (
+      typeof id !== "string" ||
+      !/^[1-9]\d*$/.test(id) ||
+      (type !== "standard" && type !== "dx") ||
+      typeof index !== "string" ||
+      !/^\d+$/.test(index) ||
+      !byId
+        .get(Number(id))
+        ?.difficulties[type].some((c) => String(c.difficulty) === index)
+    )
+      throw new InputError("没有此谱面。", 404);
+    return scoreKey({ id: Number(id), type, index: Number(index) });
+  }
+  const posts = db.prepare(`SELECT p.id,p.parent,a.name,p.text,p.at,p.author,
+      (SELECT count(*) FROM impression_likes l JOIN member m ON m.id=l.account
+         WHERE l.post=p.id AND m.blocked=0) AS likes,
+      EXISTS(SELECT 1 FROM impression_likes WHERE post=p.id AND account=?) AS liked
+    FROM impressions p JOIN accounts a ON a.id=p.author JOIN member m ON m.id=p.author
+    WHERE p.chart=? AND p.parent IS ? AND m.blocked=0 ORDER BY p.id DESC LIMIT ?`);
+  app.get(impressions, throttle(60, 60_000), (req, res) => {
+    const chart = chartKey(req),
+      viewer = identity(req)?.id || "";
+    const roots = posts.all(viewer, chart, null, 30);
+    const rows = roots
+      .flatMap((root) => [
+        root,
+        ...posts.all(viewer, chart, root.id, 5).reverse(),
+      ])
+      .map(({ author, liked, ...row }) => ({
+        ...row,
+        liked: !!liked,
+        canDelete: author === viewer || admin(viewer),
+      }));
+    res.json({ logged: !!viewer, rows });
+  });
+  const targetPost = db.prepare(`SELECT p.author,p.parent FROM impressions p
+    JOIN member m ON m.id=p.author LEFT JOIN impressions root ON root.id=p.parent
+    LEFT JOIN member owner ON owner.id=root.author
+    WHERE p.id=? AND p.chart=? AND m.blocked=0 AND (p.parent IS NULL OR owner.blocked=0)`);
+  app.post(impressions, throttle(30, 60_000), json, (req, res) => {
+    const { id } = actor(req),
+      chart = chartKey(req);
+    const { action, text, parent = null, id: post } = req.body || {};
+    function findPost(n: number) {
+      if (!Number.isSafeInteger(n) || n <= 0)
+        throw new InputError("印象编号无效。");
+      const row = targetPost.get(n, chart);
+      if (!row) throw new InputError("印象不存在或已删除。", 404);
+      return row;
+    }
+    if (action === "write") {
+      const message = typeof text === "string" ? text.trim() : "";
+      if (
+        !message ||
+        Array.from(message).length > 200 ||
+        /[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/.test(message)
+      )
+        throw new InputError("请填写 1–200 个字符的谱面印象。");
+      if (parent !== null && findPost(parent).parent !== null)
+        throw new InputError("仅支持回复主贴。");
+      db.prepare(
+        "INSERT INTO impressions(chart,author,parent,text,at) VALUES(?,?,?,?,?)",
+      ).run(chart, id, parent, message, new Date().toISOString());
+    } else if (action === "like") {
+      findPost(post);
+      if (
+        !db
+          .prepare("DELETE FROM impression_likes WHERE post=? AND account=?")
+          .run(post, id).changes
+      )
+        db.prepare(
+          "INSERT INTO impression_likes(post,account) VALUES(?,?)",
+        ).run(post, id);
+    } else if (action === "delete") {
+      if (findPost(post).author !== id && !admin(id))
+        throw new InputError("无权删除这条印象。", 403);
+      db.prepare("DELETE FROM impressions WHERE id=?").run(post);
+    } else throw new InputError("未知操作。");
+    res.json({ ok: true });
+  });
   app.get("/api/site", (_req, res) => res.json(publicInfo()));
   app.get("/api/me", (req, res) => {
     const user = actor(req);
@@ -82,16 +187,40 @@ INSERT OR IGNORE INTO member(id) SELECT id FROM accounts;`);
     )
       throw new InputError("当前密码不正确。", 403);
   }
-  function password(id: string, salt: string, key: Buffer) {
-    db.prepare("UPDATE accounts SET salt=?,hash=? WHERE id=?").run(
-      salt,
-      key,
-      id,
-    );
-    for (const table of ["sessions", "apikeys", "mailcodes"])
-      db.prepare("DELETE FROM " + table + " WHERE account=?").run(id);
+  function invalidate(id: string, change: () => void) {
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      change();
+      for (const table of ["sessions", "apikeys", "mailcodes"])
+        db.prepare("DELETE FROM " + table + " WHERE account=?").run(id);
+      db.exec("COMMIT");
+    } catch (error) {
+      db.exec("ROLLBACK");
+      throw error;
+    }
   }
-  app.post("/api/security/:action", limit, json, async (req, res) => {
+  function password(id: string, salt: string, key: Buffer) {
+    invalidate(id, () => {
+      db.prepare("UPDATE accounts SET salt=?,hash=? WHERE id=?").run(
+        salt,
+        key,
+        id,
+      );
+    });
+  }
+  const recoveryLimit = throttle(),
+    sensitiveLimit = throttle(),
+    socialLimit = throttle(60, 60_000);
+  const securityLimit: RequestHandler = (req, res, next) => {
+    const action = String(req.params.action);
+    const limiter = ["friend", "remove", "profile"].includes(action)
+      ? socialLimit
+      : ["recover", "reset"].includes(action)
+        ? recoveryLimit
+        : sensitiveLimit;
+    return limiter(req, res, next);
+  };
+  app.post("/api/security/:action", securityLimit, json, async (req, res) => {
     const a = req.params.action,
       b = req.body || {};
     const recovery = a === "recover" || a === "reset";
@@ -214,7 +343,7 @@ INSERT OR IGNORE INTO member(id) SELECT id FROM accounts;`);
     } else throw new InputError("未知操作");
     res.json({ ok: true });
   });
-  app.get("/api/v1/scores/:source", limit, (req, res) => {
+  app.get("/api/v1/scores/:source", throttle(60, 60_000), (req, res) => {
     const source = req.params.source;
     const u = db
       .prepare(
@@ -228,7 +357,7 @@ INSERT OR IGNORE INTO member(id) SELECT id FROM accounts;`);
       scores: store?.read("account:" + u.account, source)?.scores || [],
     });
   });
-  app.get("/api/board", limit, (req, res) => {
+  app.get("/api/board", socialLimit, (req, res) => {
     const u = actor(req);
     const peers = db
       .prepare(
@@ -247,7 +376,7 @@ INSERT OR IGNORE INTO member(id) SELECT id FROM accounts;`);
         .slice(0, 100),
     );
   });
-  app.post("/api/battle", limit, json, (req, res) => {
+  app.post("/api/battle", socialLimit, json, (req, res) => {
     const u = actor(req);
     const target = db
       .prepare(
@@ -282,15 +411,18 @@ INSERT OR IGNORE INTO member(id) SELECT id FROM accounts;`);
     });
     recent.splice(20);
   };
-  app.post("/api/admin", limit, json, (req, res) => {
+  app.post("/api/admin", throttle(60, 60_000), json, (req, res) => {
     if (!admin(actor(req).id)) throw new InputError("无管理员权限", 403);
     const b = req.body || {};
     if (b.action === "block" && b.id !== env.ADMIN_ACCOUNT_ID) {
-      db.prepare("UPDATE member SET blocked=? WHERE id=?").run(
-        b.block ? 1 : 0,
-        String(b.id),
-      );
-      db.prepare("DELETE FROM sessions WHERE account=?").run(String(b.id));
+      if (typeof b.block !== "boolean" || typeof b.id !== "string")
+        throw new InputError("账号或封禁状态无效");
+      const update = () =>
+        db
+          .prepare("UPDATE member SET blocked=? WHERE id=?")
+          .run(b.block ? 1 : 0, b.id);
+      if (b.block) invalidate(b.id, update);
+      else update();
     }
     if (b.action === "site") {
       for (const [k, v] of Object.entries({

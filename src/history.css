@@ -1,0 +1,17 @@
+.historyFilters.plus {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(158px, 100%), 1fr));
+  gap: 4px 10px;
+  align-items: center;
+  margin: 4px 0;
+}
+.historyFilters.plus button {
+  justify-self: start;
+  grid-column: 1/-1;
+}
+.historyCount {
+  font-size: 13px;
+  color: var(--sub);
+  line-height: 1.5;
+  padding: 6px 0 12px;
+}

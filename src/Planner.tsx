@@ -1,3 +1,4 @@
+import { pinRoute } from "./PracticeRoute";
 import { useState, useMemo } from "react";
 import { scoreKey, grade, type Profile, type Song } from "../shared/model";
 import { suggestions } from "../shared/insights";
@@ -39,22 +40,30 @@ export function Strength({ p }: { p: Profile }) {
   );
 }
 export function Planner({
+  startLevel = "",
+  gain,
   p,
   catalog,
   inspect,
 }: {
+  startLevel?: string;
+  gain?: number;
   p: Profile;
   catalog: Song[];
   inspect: Inspect;
 }) {
   const base = simulate(p, []);
-  const [target, goal] = useState(Math.ceil((base + 1) / 100) * 100),
+  const [level, pickLevel] = useState(startLevel);
+  const [target, goal] = useState(
+      gain ? base + gain : Math.ceil((base + 1) / 100) * 100,
+    ),
     [plan, edit] = useState<Plan[]>([]),
     [q, search] = useState("");
   const choices = useMemo(() => {
     const { n, axes } = tendency(p, data);
     const values = fit.values as Record<string, (number | null)[]>;
     return suggestions(p, catalog)
+      .filter((x) => !level || x.s.level === level)
       .map((x) => {
         const d =
           values[x.s.id + (x.s.type === "dx" ? 10000 : 0)]?.[x.s.index] ||
@@ -75,8 +84,23 @@ export function Planner({
         };
       })
       .sort((a, b) => a.cost - b.cost);
-  }, [p, catalog]);
+  }, [p, catalog, level]);
   const total = simulate(p, plan);
+  const [pinning, busy] = useState(false),
+    [pinned, set] = useState<Plan[]>(),
+    [error, fail] = useState(false);
+  async function pin() {
+    busy(true);
+    fail(false);
+    try {
+      await pinRoute(p, plan);
+      set(plan);
+    } catch {
+      fail(true);
+    } finally {
+      busy(false);
+    }
+  }
   function auto() {
     const picked: Plan[] = [];
     let score = base;
@@ -105,8 +129,42 @@ export function Planner({
           onChange={(e) => goal(+e.target.value)}
         />
       </label>
+      <label>
+        候选等级
+        <select
+          value={level}
+          onChange={(e) => {
+            pickLevel(e.target.value);
+            edit([]);
+          }}
+        >
+          <option value="">全部等级</option>
+          {[
+            ...new Set(
+              [...p.scores.map((s) => s.level), startLevel].filter(Boolean),
+            ),
+          ]
+            .sort((a, b) => parseInt(b) - parseInt(a) || b.length - a.length)
+            .map((v) => (
+              <option key={v}>{v}</option>
+            ))}
+        </select>
+      </label>
+      {!choices.length && <p>此等级暂无可推分成绩，请选择其他等级。</p>}
       <button onClick={auto}>规划路线</button>
       <button onClick={() => edit([])}>清空模拟</button>
+      <button
+        disabled={pinning || !plan.length || pinned === plan}
+        onClick={pin}
+      >
+        {pinning
+          ? "正在固定…"
+          : pinned === plan
+            ? "已固定到首页"
+            : "固定路线到首页"}
+      </button>
+      {pinned === plan && <a href="#overview">查看首页路线</a>}
+      {error && <p role="alert">未能保存路线，请检查网络和本机存储权限。</p>}
       <p>
         {plan.length} 张 ·{" "}
         {total >= target

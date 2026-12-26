@@ -1,0 +1,72 @@
+.labFind {
+  scroll-margin-top: 100px;
+  min-width: 0;
+}
+.labFind .labFields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(138px, 100%), 1fr));
+  gap: 8px 10px;
+  margin-top: 8px;
+}
+.labFind .labFields label {
+  min-width: 0;
+}
+.labConstant {
+  font-size: 16px;
+  color: var(--accent);
+  margin: 18px 0 5px;
+}
+.labItem,
+.labOpen {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.labItem {
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+.labOpen {
+  flex: 1;
+  text-align: left;
+  color: var(--ink);
+  justify-content: flex-start;
+}
+.labOpen .cover {
+  width: 44px;
+  height: 44px;
+  flex: none;
+}
+.labOpen span:last-child {
+  min-width: 0;
+}
+.labOpen strong,
+.labOpen small {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.55;
+}
+.labOpen strong {
+  font-size: 15px;
+}
+.labOpen small {
+  font-size: 12px;
+  color: var(--sub);
+}
+.labSimilar {
+  flex: none;
+  font-size: 13px;
+  font-weight: 650;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: 20px;
+  background: var(--tonal);
+  color: var(--deep);
+}
+.labSimilar:hover {
+  background: var(--primary);
+  color: white;
+}

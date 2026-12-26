@@ -1,8 +1,9 @@
 import { batch, type Batch } from "../shared/uploads.ts";
 import { DatabaseSync } from "node:sqlite";
 import type { Profile, Score } from "../shared/model.ts";
-import { mergeArchive } from "./charts.ts";
+import { mergeArchive, InputError } from "./charts.ts";
 
+type HistoryFilters = { source?: string; from?: string; to?: string };
 export type ArchiveSource = "adx" | "local";
 export function openArchive(path: string) {
   const db = new DatabaseSync(path);
@@ -19,6 +20,44 @@ export function openArchive(path: string) {
       .some((x) => x.name === "delta")
   )
     db.exec("ALTER TABLE uploads ADD COLUMN delta INTEGER");
+  db.exec(
+    "CREATE INDEX IF NOT EXISTS uploads_by_date ON uploads(owner,at); CREATE INDEX IF NOT EXISTS uploads_by_source ON uploads(owner,source,id)",
+  );
+  function historyPage(
+    owner: string,
+    before: number,
+    { source, from, to }: HistoryFilters = {},
+  ) {
+    const terms = ["owner=?", "id<?"];
+    if (!Number.isSafeInteger(before) || before <= 0)
+      throw new InputError("上传记录游标无效。");
+    const params: (string | number)[] = [owner, before];
+    if (source) {
+      terms.push("source=?");
+      params.push(source);
+    }
+    function iso(value: string) {
+      const date = new Date(value);
+      if (!Number.isFinite(+date)) throw new InputError("上传时间无效。");
+      return date.toISOString();
+    }
+    if (from) {
+      terms.push("at>=?");
+      params.push(iso(from));
+    }
+    if (to) {
+      terms.push("at<?");
+      params.push(iso(to));
+    }
+    if (from && to && Date.parse(from) >= Date.parse(to))
+      throw new InputError("上传时间范围无效。");
+    const rows = db
+      .prepare(
+        `SELECT id,source,at,count,added,improved,delta FROM uploads WHERE ${terms.join(" AND ")} ORDER BY id DESC LIMIT 26`,
+      )
+      .all(...params);
+    return { rows: rows.slice(0, 25), more: rows.length > 25 };
+  }
   function record(owner: string, b: Batch) {
     db.prepare(
       "INSERT INTO uploads(owner,source,at,count,added,improved,items,delta) VALUES(?,?,?,?,?,?,?,?)",
@@ -91,12 +130,9 @@ export function openArchive(path: string) {
           "SELECT sum(delta) AS gain,sum(improved) AS improved,sum(added) AS added,count(*) AS batches FROM uploads WHERE owner=? AND source=? AND at>=? AND at<? AND delta IS NOT NULL",
         )
         .get(owner, source, from, to),
-    history: (owner: string, before: number) =>
-      db
-        .prepare(
-          "SELECT id,source,at,count,added,improved,delta FROM uploads WHERE owner=? AND id<? ORDER BY id DESC LIMIT 25",
-        )
-        .all(owner, before),
+    historyPage,
+    history: (owner: string, before: number, filters?: HistoryFilters) =>
+      historyPage(owner, before, filters).rows,
     detail(owner: string, id: number) {
       const row = db
         .prepare("SELECT items FROM uploads WHERE owner=? AND id=?")
