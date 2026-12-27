@@ -75,7 +75,28 @@ function SessionView({
   id,
   upload,
 }: Props & { id: string }) {
-  const day = new Date().toLocaleDateString("sv-SE");
+  const [today, setToday] = useState(() =>
+    new Date().toLocaleDateString("sv-SE"),
+  );
+  useEffect(() => {
+    let timer: number;
+    function syncDay() {
+      clearTimeout(timer);
+      const now = new Date();
+      setToday(now.toLocaleDateString("sv-SE"));
+      const next = new Date(now);
+      next.setHours(24, 0, 0, 0);
+      timer = window.setTimeout(syncDay, next.getTime() - now.getTime() + 50);
+    }
+    syncDay();
+    document.addEventListener("visibilitychange", syncDay);
+    window.addEventListener("focus", syncDay);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", syncDay);
+      window.removeEventListener("focus", syncDay);
+    };
+  }, []);
   const analysis = useMemo(() => tendency(p, axes), [p]);
   const focus =
     analysis.n >= 35
@@ -90,7 +111,9 @@ function SessionView({
       if (id === "memory") return;
       const x = JSON.parse(localStorage.getItem(id) || "null");
       if (
-        x?.day === day &&
+        typeof x?.day === "string" &&
+        /^\d{4}-\d{2}-\d{2}$/.test(x.day) &&
+        Number.isFinite(x.base) &&
         Number.isInteger(x.axis) &&
         x.axis >= -1 &&
         x.axis < 6 &&
@@ -103,6 +126,8 @@ function SessionView({
         return x;
     } catch {}
   });
+  const day = session?.day ?? today;
+  const resumed = day !== today;
   const [axis, choose] = useState(session?.axis ?? focus),
     [roll, shuffle] = useState(session?.roll ?? 0);
   const currentRating = simulate(p, []);
@@ -156,7 +181,7 @@ function SessionView({
   function change(n: number, seed: number, nextGoal?: number) {
     if (
       session &&
-      !confirm("重新生成将替换今天的训练计划和勾选记录，原始成绩不受影响。")
+      !confirm("重新生成将替换当前训练计划和勾选记录，原始成绩不受影响。")
     )
       return;
     persist();
@@ -168,6 +193,12 @@ function SessionView({
   const gain = plan.total - base;
   return (
     <div className="coach">
+      {resumed && (
+        <div className="coachReview" role="status">
+          已恢复 {day}{" "}
+          开始的训练。可以继续练习，或保存复盘并结束，再开始今天的训练。
+        </div>
+      )}
       <div className="coachHead">
         <section className="coachHero">
           <div className="coachLabel">
@@ -242,7 +273,7 @@ function SessionView({
         </section>
       </div>
       <div id="todaySet" className="coachTitle">
-        <h2>今日曲单</h2>
+        <h2>{resumed ? "上次曲单" : "今日曲单"}</h2>
         <button onClick={() => change(axis, roll + 1)}>
           <Shuffle size={15} />
           {goal ? "每日训练" : "换一组"}
@@ -309,7 +340,13 @@ function SessionView({
         upload={upload}
         entry={
           session
-            ? { at: day, tag, rows, change: currentRating - base }
+            ? {
+                at: day,
+                tag,
+                rows,
+                change: currentRating - base,
+                startedOn: resumed ? day : undefined,
+              }
             : undefined
         }
         finish={() => {

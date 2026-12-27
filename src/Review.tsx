@@ -85,7 +85,7 @@ export function Review({
       {entry && (
         <section className="coachReview">
           <div className="coachSummary">
-            <b>今日复盘</b>
+            <b>{entry.startedOn ? "跨日复盘" : "今日复盘"}</b>
             <span role="status">{summary(entry)}</span>
           </div>
           <Breakdown entry={entry} />
@@ -121,6 +121,7 @@ export function Review({
               <summary>
                 {d.at} · {d.tag}　{summary(d)}
               </summary>
+              {d.startedOn && <p>开始训练于 {d.startedOn}</p>}
               <Breakdown entry={d} />
             </details>
           ))}

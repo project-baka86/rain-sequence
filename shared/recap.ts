@@ -31,6 +31,7 @@ export function recap(
 }
 export type Recap = {
   at: string;
+  startedOn?: string;
   tag: string;
   change: number;
   rows: ReturnType<typeof recap>;

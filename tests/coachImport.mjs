@@ -34,6 +34,7 @@ try {
   };
   await p.locator(".coachSong").first().waitFor();
   await click("上传成绩");
+  await click("本地档案");
   await upload(99.9);
   await p.locator(".coachSong").filter({ hasText: "Aegleseeker" }).waitFor();
   await p.waitForFunction(
