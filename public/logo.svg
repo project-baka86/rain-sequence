@@ -1,5 +1,39 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 42" fill="none" stroke-width="7.5" stroke-linecap="round">
- <path stroke="#2854ff" d="M5 25l3-11M13.5 33l7-26"/>
- <path stroke="#142eaa" d="M25 32l5.8-21.5"/>
- <path stroke="#ffc414" d="M37 25l2-8"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 548 144" role="img" aria-label="Quartz">
+  <title>Quartz</title>
+  <style>
+    @media (prefers-color-scheme: dark) {
+      #body stop:first-child {stop-color:#86edff}
+      #body stop:nth-child(2) {stop-color:#91bfff}
+      #body stop:last-child {stop-color:#c3b2ff}
+      #cut stop:first-child {stop-color:#78fcff}
+      #cut stop:last-child {stop-color:#658bff}
+    }
+  </style>
+  <defs>
+    <linearGradient id="body" x2="1" y2=".22">
+      <stop stop-color="#075ed4"/><stop offset=".42" stop-color="#193cb9"/><stop offset="1" stop-color="#3d24a9"/>
+    </linearGradient>
+    <linearGradient id="cut" x2=".8" y2="1">
+      <stop stop-color="#00b4de"/><stop offset="1" stop-color="#2344ff"/>
+    </linearGradient>
+    <clipPath id="glyphs">
+      <path id="Q" clip-rule="evenodd" d="M73 9C109 9 132 31 132 65S109 121 73 121 14 99 14 65 37 9 73 9ZM73 34C54 34 43 46 43 65S54 96 73 96 103 84 103 65 92 34 73 34Z"/>
+      <path id="u" d="M143 36H170V82Q170 99 185 99Q203 99 203 77V36H230V119H204V109Q194 121 176 121Q143 121 143 85Z"/>
+      <path id="a" clip-rule="evenodd" d="M307 36H333V119H307V109Q298 121 280 121C257 121 241 104 241 78S257 34 280 34Q298 34 307 46ZM287 57C275 57 268 65 268 78S275 99 287 99 307 91 307 78 299 57 287 57Z"/>
+      <path id="r" d="M347 36H373V50Q382 33 405 35V61Q374 58 374 85V119H347Z"/>
+      <path id="t" d="M412 36H424V15L451 9V36H472V57H451V86Q451 100 471 96V118Q424 129 424 90V57H412Z"/>
+      <path id="z" d="M481 36H551V54L513 97H551V119H479V101L517 58H481Z"/>
+    </clipPath>
+  </defs>
+  <g transform="translate(-1 0) skewX(-8)">
+    <g clip-path="url(#glyphs)">
+      <path fill="url(#body)" d="M10 8H552V123H10Z"/>
+      <path fill="url(#cut)" d="M14 9H90L14 89Z"/>
+      <path fill="#fff" opacity=".19" d="M14 9H90L31 34ZM90 9L132 9V55ZM479 36H551L481 58Z"/>
+      <path fill="#161478" opacity=".2" d="M14 89L43 65 75 122H14ZM479 119L551 97V119Z"/>
+      <path fill="#fff" opacity=".105" d="M143 36H474L143 70Z"/>
+    </g>
+    <path fill="url(#cut)" d="M67 77H99L144 134H112Z"/>
+    <path fill="#fff" opacity=".28" d="M67 77H99L144 134Z"/>
+  </g>
 </svg>

@@ -110,7 +110,7 @@ export function AuthPage({ register }: { register: boolean }) {
         <div className="authArtwork">
           <div className="authWordmark">
             <img src="/nether-quartz.png" width={32} height={32} alt="" />
-            quartz
+            <img className="quartzWord" src="/logo.svg" alt="Quartz" />
           </div>
         </div>
         <div className="authForm">

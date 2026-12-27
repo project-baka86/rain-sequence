@@ -1,3 +1,5 @@
+<img src="./public/logo.svg" width="274" height="72" alt="Quartz" />
+
 # maiPulse · 舞萌 DX 查分器
 
 [生产部署指南](DEPLOY.md) · 单机 Docker Compose、Caddy HTTPS、备份与恢复

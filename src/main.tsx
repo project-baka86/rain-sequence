@@ -49,6 +49,7 @@ import { Install } from "./Install";
 import { ChartPlayer } from "./ChartPlayer";
 import "./lab.css";
 import "./frost.css";
+import "./dark.css";
 const pages = [
   "成绩总览",
   "成绩查询",
@@ -541,11 +542,11 @@ function App() {
             <div className="topbar wrap">
               <button
                 className="logo"
-                aria-label="quartz 首页"
+                aria-label="Quartz 首页"
                 onClick={() => go(0)}
               >
                 <img src="/nether-quartz.png" width={32} height={32} alt="" />
-                <span>quartz</span>
+                <img className="quartzWord" src="/logo.svg" alt="Quartz" />
               </button>
               <nav aria-label="主导航">
                 {pages.map((label, slot) => {

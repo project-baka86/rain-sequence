@@ -33,7 +33,7 @@
   flex-shrink: 0;
 }
 @media (prefers-reduced-motion: no-preference) {
-  :root:not(.less) .logo:is(:hover, :focus-visible) img {
+  :root:not(.less) .logo:is(:hover, :focus-visible) img:first-child {
     transform: translateY(-2px) rotate(-8deg);
   }
 }
@@ -2572,4 +2572,17 @@ body:has(.theater) nav {
   text-decoration: underline;
   text-decoration-thickness: 2px;
   text-underline-offset: 4px;
+}
+
+/* Match the embedded SVG palette to the actual surface, including manual themes. */
+:is(.logo, .authWordmark) img.quartzWord {
+  color-scheme: light;
+  width: 3.34em;
+  height: auto;
+  margin: 0;
+  image-rendering: auto;
+  filter: none;
+}
+[data-theme="dark"] .logo img.quartzWord {
+  color-scheme: dark;
 }

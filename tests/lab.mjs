@@ -15,10 +15,10 @@ try {
   await p.route("https://**/*", (route) => route.abort());
   await p.goto(base + "/#lab");
   await p.locator(".labDeck").waitFor();
-  const home = p.getByRole("button", { name: "quartz 首页" });
-  assert.equal(await home.innerText(), "quartz");
+  const home = p.getByRole("button", { name: "Quartz 首页" });
+  await home.getByAltText("Quartz").evaluate((img) => img.decode());
   assert.equal(
-    await home.locator("img").evaluate(async (img) => {
+    await home.locator("img:first-child").evaluate(async (img) => {
       await img.decode();
       return img.naturalWidth;
     }),

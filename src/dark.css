@@ -1,0 +1,75 @@
+/* Keep the brushed surface, but limit light bleeding through translucent panels. */
+:root[data-theme="dark"] {
+  --ink: #f7faff;
+  --sub: #d5dfef;
+  --muted: #b9c7dd;
+  --accent: #abcbff;
+  --line: #c8dbfa38;
+  --plate: linear-gradient(128deg, #2a3443f7, #1e2632f5 52%, #242d3af7);
+  --primary: #2455c7;
+}
+:root[data-theme="dark"][data-accent="dragon"] {
+  --muted: #cbc5e4;
+  --sub: #e0dbf8;
+}
+:root[data-theme="dark"] :is(.logo, .authWordmark) img {
+  filter: none;
+}
+:root[data-theme="dark"] :is(.navHighlight, .segments button > .segBg) {
+  background: var(--tonal);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent);
+}
+:root[data-theme="dark"] :is(nav, .segments) button.active {
+  color: var(--ink);
+}
+:root[data-theme="dark"] :is(.primary, .playLink) {
+  color: white;
+  background: linear-gradient(
+    155deg,
+    var(--primary),
+    color-mix(in srgb, var(--primary) 76%, black)
+  );
+  box-shadow: inset 0 1px 0 #ffffff50;
+}
+:root[data-theme="dark"] input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+:root[data-theme="dark"]
+  :is(
+    .ach,
+    .trendStats strong,
+    .bestTotal strong,
+    .bStats b,
+    .noteStats strong,
+    .donut strong,
+    .resultLine strong,
+    .numeric
+  ) {
+  color: var(--ink);
+  background: none;
+  filter: none;
+}
+:root[data-theme="dark"] .lv2 {
+  color: #ffacba;
+}
+:root[data-theme="dark"] .lv3 {
+  color: #ddbaff;
+}
+:root[data-theme="dark"] .lv4 {
+  color: #ffbdfa;
+}
+:root[data-theme="dark"] .coachGroup h3 {
+  color: color-mix(in srgb, var(--phase) 36%, var(--ink));
+}
+:root[data-theme="dark"] .coachGroup h3 small {
+  opacity: 1;
+}
+:root[data-theme="dark"] .dragonTheme {
+  background: linear-gradient(110deg, #433962, #302d4e 60%, #263c55);
+  color: #f5f1ff;
+  border-color: #c2b3ff80;
+}
+:root[data-theme="dark"] .dragonTheme small {
+  color: #ded8ff;
+}
