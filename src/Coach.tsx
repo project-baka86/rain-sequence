@@ -23,7 +23,7 @@ import {
   type Profile,
   type Song,
 } from "../shared/model";
-import { Cover, inlineImage, type Inspect } from "./ui";
+import { Cover, scoreArtwork, type Inspect } from "./ui";
 import { canPlay, chartLink } from "./ChartPlayer";
 import { coachStorageKey } from "./PracticeRoute";
 import stats from "./axes.json";
@@ -125,7 +125,7 @@ function SessionView({
             axis,
             day + "-" + roll,
             canPlay,
-            (s: Score) => !!inlineImage(s.id),
+            (s: Score) => !!scoreArtwork(s.id),
           )),
     [p, catalog, axis, day, roll, session, goal],
   );

@@ -87,6 +87,9 @@ button {
     background-color 0.24s,
     box-shadow 0.24s;
 }
+input:focus-visible,
+textarea:focus-visible,
+summary:focus-visible,
 button:focus-visible,
 select:focus-visible,
 a:focus-visible {

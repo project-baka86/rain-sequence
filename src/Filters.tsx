@@ -71,45 +71,47 @@ export function useFilters(catalog: Song[], go: (n: number) => void) {
       songs: new Map(catalog.map((s) => [s.id, s])),
     };
   }, [catalog]);
-  function song(s?: Song) {
-    return (
-      (!v.genre || (!!s && genre(s) === v.genre)) &&
-      range(s?.bpm, v.minBpm, v.maxBpm)
-    );
-  }
-  function chart(ds: number, jp?: string) {
-    return (!v.jp || v.jp === jp) && range(ds, v.minDs, v.maxDs);
-  }
-  function score(s: Score) {
-    const item = options.songs.get(s.id);
-    return (
-      matchesStamp(s, v.stamp, v.from, v.to) &&
-      song(item) &&
-      chart(
-        s.ds,
-        item?.difficulties[s.type].find((d) => d.difficulty === s.index)?.jp,
-      ) &&
-      (!v.kind || v.kind === (s.id >= 100000 ? "utage" : s.type)) &&
-      (!v.level || v.level === s.level) &&
-      (!v.era || s.isNew === (v.era === "新曲")) &&
-      award(v.fc, s.fc) &&
-      award(v.fs, s.fs) &&
-      range(s.ra, v.minRa, v.maxRa) &&
-      range(s.achievement, v.minAch, v.maxAch)
-    );
-  }
-  return {
-    v,
-    options,
-    song,
-    chart,
-    score,
-    reset: () => set(blank),
-    change: (k: Field, value: string) => {
-      set({ ...v, [k]: value });
-      go(0);
-    },
-  };
+  return useMemo(() => {
+    function song(s?: Song) {
+      return (
+        (!v.genre || (!!s && genre(s) === v.genre)) &&
+        range(s?.bpm, v.minBpm, v.maxBpm)
+      );
+    }
+    function chart(ds: number, jp?: string) {
+      return (!v.jp || v.jp === jp) && range(ds, v.minDs, v.maxDs);
+    }
+    function score(s: Score) {
+      const item = options.songs.get(s.id);
+      return (
+        matchesStamp(s, v.stamp, v.from, v.to) &&
+        song(item) &&
+        chart(
+          s.ds,
+          item?.difficulties[s.type].find((d) => d.difficulty === s.index)?.jp,
+        ) &&
+        (!v.kind || v.kind === (s.id >= 100000 ? "utage" : s.type)) &&
+        (!v.level || v.level === s.level) &&
+        (!v.era || s.isNew === (v.era === "新曲")) &&
+        award(v.fc, s.fc) &&
+        award(v.fs, s.fs) &&
+        range(s.ra, v.minRa, v.maxRa) &&
+        range(s.achievement, v.minAch, v.maxAch)
+      );
+    }
+    return {
+      v,
+      options,
+      song,
+      chart,
+      score,
+      reset: () => set(blank),
+      change: (k: Field, value: string) => {
+        set({ ...v, [k]: value });
+        go(0);
+      },
+    };
+  }, [v, options, go]);
 }
 type Filter = ReturnType<typeof useFilters>;
 export function More({

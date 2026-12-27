@@ -214,7 +214,6 @@
   font:
     italic 800 22px "Exo 2 Variable",
     sans-serif;
-  opacity: 0.6;
 }
 .coachGroup article {
   padding: 16px 0;
@@ -341,7 +340,7 @@
     padding: 20px 16px;
     background-position: 52% center;
     background-image:
-      linear-gradient(90deg, #102e98 0%, #1034a5db 31%, #1739a52e 88%),
+      linear-gradient(90deg, #102e98 0%, #103085ed 42%, #17399033 91%),
       url(/banner.webp);
   }
   .coachHero h2 {

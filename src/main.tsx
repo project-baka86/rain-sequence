@@ -1,12 +1,20 @@
 import { checkpoint } from "./WorkspaceSync";
-import { lazy, Suspense } from "react";
+
 import { FlaskConical } from "lucide-react";
 const Space = lazy(() => import("./Space").then((m) => ({ default: m.Space })));
 const Coach = lazy(() => import("./Coach"));
 const Lab = lazy(() => import("./Lab").then((m) => ({ default: m.Lab })));
 import { SiteBanner } from "./Community";
 import { AuthPage } from "./Auth";
-import { useState, useEffect, useRef, useLayoutEffect, useMemo } from "react";
+import {
+  lazy,
+  Suspense,
+  useState,
+  useEffect,
+  useRef,
+  useLayoutEffect,
+  useMemo,
+} from "react";
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
 import { AnimatePresence, motion, MotionConfig } from "motion/react";
@@ -94,6 +102,8 @@ function App() {
     [systemDark, setSystemDark] = useState(
       matchMedia("(prefers-color-scheme: dark)").matches,
     );
+  const standalonePage = page === 6 || page === 7 || page === 9;
+  const started = useRef(false);
   const night = prefs.theme === "system" ? systemDark : prefs.theme === "dark";
   const less = prefs.less;
   function update(patch: Partial<Prefs>) {
@@ -147,7 +157,7 @@ function App() {
     [saved, save] = useState(favorites);
   const [aliases, setAliases] = useState(new Map<number, string[]>());
   useEffect(() => {
-    if (showcase) return;
+    if (showcase || standalonePage) return;
     let generation = 0;
     async function sync() {
       const current = ++generation;
@@ -173,7 +183,7 @@ function App() {
       window.removeEventListener("aliases-changed", sync);
       window.removeEventListener("focus", sync);
     };
-  }, []);
+  }, [standalonePage]);
   const catalog = useMemo(
     () =>
       aliases.size
@@ -375,6 +385,8 @@ function App() {
     }
   }
   useEffect(() => {
+    if (standalonePage || started.current) return;
+    started.current = true;
     const returned = new URLSearchParams(location.hash.split("?")[1]);
     const via = returned.get("auth"),
       result = returned.get("result");
@@ -411,6 +423,8 @@ function App() {
     request<{ friendCode: boolean }>("config")
       .then((r) => enable(r.friendCode))
       .catch(() => {});
+  }, [standalonePage]);
+  useEffect(() => {
     const change = () => {
       close();
       inspect(undefined);
@@ -419,15 +433,21 @@ function App() {
       window.scrollTo({ top: 0 });
     };
     const shortcut = (e: KeyboardEvent) => {
-      if (current() >= 6) return;
+      if ([6, 7, 9].includes(current()) || e.defaultPrevented || e.repeat)
+        return;
       if (
         document.querySelector("dialog[open]") ||
         e.isComposing ||
         !(e.target instanceof Element) ||
-        e.target.matches("input,textarea,select")
+        e.target.matches("input,textarea,select") ||
+        (e.target instanceof HTMLElement && e.target.isContentEditable)
       )
         return;
-      if (e.key === "/" || ((e.metaKey || e.ctrlKey) && e.key === "k")) {
+      if (
+        !e.altKey &&
+        ((!e.ctrlKey && !e.metaKey && e.key === "/") ||
+          ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k"))
+      ) {
         e.preventDefault();
         open("find");
       }

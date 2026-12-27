@@ -9,7 +9,7 @@ import {
   X,
 } from "lucide-react";
 import type { Song } from "../shared/model";
-import { coverPath, inlineImage, type Inspect } from "./ui";
+import { coverPath, scoreArtwork, type Inspect } from "./ui";
 
 type Mode = "cover" | "text";
 function round(pool: Song[], last?: number) {
@@ -52,7 +52,7 @@ export function LabQuiz({
   const pool = useMemo(() => {
     if (mode === "text") return songs;
     const local = songs.filter(
-      (s) => inlineImage(s.id) || coverPath(s.id).startsWith("/jackets/"),
+      (s) => scoreArtwork(s.id) || coverPath(s.id).startsWith("/jackets/"),
     );
     return local.length >= 4 ? local : songs;
   }, [mode, songs]);
@@ -166,7 +166,7 @@ function Quiz({
           {picture ? (
             <div className="quizPicture">
               <img
-                src={inlineImage(s.id) || coverPath(s.id)}
+                src={scoreArtwork(s.id) || coverPath(s.id)}
                 alt={done ? s.title + " 曲绘" : "曲绘局部，请根据画面选择曲目"}
                 referrerPolicy="no-referrer"
                 onError={() => fail(true)}

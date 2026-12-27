@@ -62,9 +62,6 @@
 :root[data-theme="dark"] .coachGroup h3 {
   color: color-mix(in srgb, var(--phase) 36%, var(--ink));
 }
-:root[data-theme="dark"] .coachGroup h3 small {
-  opacity: 1;
-}
 :root[data-theme="dark"] .dragonTheme {
   background: linear-gradient(110deg, #433962, #302d4e 60%, #263c55);
   color: #f5f1ff;

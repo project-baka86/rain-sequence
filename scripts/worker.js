@@ -27,6 +27,7 @@ self.addEventListener("fetch", (e) => {
   const path = u.pathname;
   if (
     !files.includes(path) &&
+    !/^\/assets\/[0-9]+-[\w-]+\.webp$/.test(path) &&
     !/^\/(ratings|jackets)\/[\w.-]+\.(png|webp)$/.test(path)
   )
     return;

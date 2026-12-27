@@ -3,12 +3,12 @@
   --bg: #dce2ea;
   --ink: #1b273b;
   --sub: #455367;
-  --muted: #5c6980;
+  --muted: #48566d;
   --card: #f8fafc;
   --line: #2637521c;
   --soft: #e6ebf2;
   --grid: #9aaab952;
-  --accent: #2359d5;
+  --accent: #174abb;
   --deep: #153ea9;
   --primary: #245ce6;
   --tonal: #dae6ff;
@@ -117,8 +117,7 @@ nav button.active,
 .noteStats strong,
 .donut strong,
 .resultLine strong,
-.numeric,
-.sums strong {
+.numeric {
   font-variant-numeric: tabular-nums;
   background: var(--glassInk);
   background-clip: text;
@@ -311,6 +310,7 @@ nav button.active,
   overflow: visible;
 }
 .sums strong {
+  font-variant-numeric: tabular-nums;
   font-size: 16px;
   color: #213455;
   filter: none;

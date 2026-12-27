@@ -4,13 +4,15 @@ import { checkpoint } from "./WorkspaceSync";
 import { Impressions } from "./Impressions";
 import { ChartFacts } from "./LabTools";
 import { PracticeRoute } from "./PracticeRoute";
-import { Insights } from "./Insights";
+const Insights = lazy(() =>
+  import("./Insights").then((m) => ({ default: m.Insights })),
+);
 import { UploadLog } from "./History";
 import { usePrefs, portrait, scoreOrders } from "./preferences";
 import { More, useFilters } from "./Filters";
 import { flushSync } from "react-dom";
 import { SongLog, Reports } from "./Reports";
-import { useRef, useContext, useState } from "react";
+import { lazy, Suspense, useMemo, useRef, useContext, useState } from "react";
 import {
   Download,
   History,
@@ -571,12 +573,14 @@ function Best({
   return (
     <div className="best">
       <Hero p={p} onBest={(fresh) => pick(fresh ? 1 : 0)} />
-      <Insights
-        initial={initial}
-        profile={p}
-        catalog={catalog}
-        inspect={inspect}
-      />
+      <Suspense fallback={<p role="status">正在加载成绩分析…</p>}>
+        <Insights
+          initial={initial}
+          profile={p}
+          catalog={catalog}
+          inspect={inspect}
+        />
+      </Suspense>
       <div className="listHeader card">
         <Segments items={["旧曲 B35", "新曲 B15"]} active={tab} select={pick} />
         <div className="bestTotal">
@@ -693,6 +697,31 @@ export function Scores({
   initial: string;
   onGrid: (v: boolean) => void;
 }) {
+  if (best)
+    return (
+      <Best
+        catalog={catalog}
+        onGrid={onGrid}
+        profile={p}
+        inspect={inspect}
+        initial={initial}
+      />
+    );
+  return (
+    <ScoreList
+      catalog={catalog}
+      profile={p}
+      inspect={inspect}
+      initial={initial}
+    />
+  );
+}
+function ScoreList({
+  catalog,
+  profile: p,
+  inspect,
+  initial,
+}: Props & { catalog: Song[]; initial: string }) {
   const pref = usePrefs();
   const [q, search] = useState(""),
     [tab, setTab] = useState(initial === "recent" && p.recent.length ? 1 : 0),
@@ -706,42 +735,43 @@ export function Scores({
     );
   const f = useFilters(catalog, go);
   const { saved } = useContext(SavedContext);
-  if (best)
-    return (
-      <Best
-        catalog={catalog}
-        onGrid={onGrid}
-        profile={p}
-        inspect={inspect}
-        initial={initial}
-      />
-    );
   const rows = tab ? p.recent : p.scores;
-  const matched = new Set(q ? searchSongs(catalog, q).map((s) => s.id) : []);
-  const filtered = rows.filter(
-    (s) =>
-      (!q || matched.has(s.id) || normalize(s.title).includes(normalize(q))) &&
-      f.score(s) &&
-      (!f.v.saved || saved.includes(s.id) === (f.v.saved === "已收藏")) &&
-      (!f.v.preview || canPlay(s) === (f.v.preview === "可预览")) &&
-      (!diff || s.index === Number(diff)) &&
-      (!mark ||
-        (mark === "其他" ? s.achievement < 99 : grade(s.achievement) === mark)),
-  );
-  filtered.sort(
-    sort === "Rating"
-      ? byRating
-      : sort === "时间"
-        ? (a, b) => timeOf(b) - timeOf(a)
-        : sort === "定数"
-          ? (a, b) => b.ds - a.ds
-          : sort === "DX 分数"
-            ? (a, b) => b.dx - a.dx
-            : sort === "达成率升序"
-              ? (a, b) => a.achievement - b.achievement
-              : (a, b) => b.achievement - a.achievement,
-  );
+  const filtered = useMemo(() => {
+    const term = normalize(q);
+    const matched = new Set(
+      term ? searchSongs(catalog, q).map((s) => s.id) : [],
+    );
+    const result = rows.filter(
+      (s) =>
+        (!term || matched.has(s.id) || normalize(s.title).includes(term)) &&
+        f.score(s) &&
+        (!f.v.saved || saved.includes(s.id) === (f.v.saved === "已收藏")) &&
+        (!f.v.preview || canPlay(s) === (f.v.preview === "可预览")) &&
+        (!diff || s.index === Number(diff)) &&
+        (!mark ||
+          (mark === "其他"
+            ? s.achievement < 99
+            : grade(s.achievement) === mark)),
+    );
+    return result.sort(
+      sort === "Rating"
+        ? byRating
+        : sort === "时间"
+          ? (a, b) => timeOf(b) - timeOf(a)
+          : sort === "定数"
+            ? (a, b) => b.ds - a.ds
+            : sort === "DX 分数"
+              ? (a, b) => b.dx - a.dx
+              : sort === "达成率升序"
+                ? (a, b) => a.achievement - b.achievement
+                : (a, b) => b.achievement - a.achievement,
+    );
+  }, [rows, q, catalog, f, saved, diff, mark, sort]);
   const size = 15;
+  const pageIdx = Math.min(
+    page,
+    Math.max(0, Math.ceil(filtered.length / size) - 1),
+  );
   const clear = () => {
     search("");
     filter("");
@@ -849,14 +879,14 @@ export function Scores({
         clear={clear}
       />
       <Table
-        rows={filtered.slice(page * size, page * size + size)}
+        rows={filtered.slice(pageIdx * size, (pageIdx + 1) * size)}
         inspect={inspect}
         clear={clear}
       />
       <Pager
         count={filtered.length}
         size={size}
-        page={page}
+        page={pageIdx}
         onPage={(i) => {
           go(i);
           scrollTop();
@@ -890,44 +920,50 @@ export function Library({
   };
   const has = (key: string) => scopes.includes(key);
   const { saved } = useContext(SavedContext);
-  const played = new Set(profile.scores.map(scoreKey));
-  const list = searchSongs(catalog, q).flatMap((s) => {
-    if (!f.song(s)) return [];
-    if (has("liked") && !saved.includes(s.id)) return [];
-    if (kind && (kind === "utage") !== s.id >= 100000) return [];
-    // Keep the card, detail panel and preview on the same matching chart.
-    const charts = (["dx", "standard"] as const)
-      .flatMap((type) => {
-        if (kind && kind !== "utage" && kind !== type) return [];
-        return s.difficulties[type]
-          .filter(
-            (d) =>
-              (!level || d.level === level) &&
-              (!f.v.difficulty || d.difficulty === Number(f.v.difficulty)) &&
-              f.chart(d.level_value, d.jp),
-          )
-          .map((d) => ({ id: s.id, type, index: d.difficulty }));
-      })
-      .filter(
-        (c) =>
-          (!has("played") || played.has(scoreKey(c))) &&
-          (!has("missing") || !played.has(scoreKey(c))),
+  const played = useMemo(
+    () => new Set(profile.scores.map(scoreKey)),
+    [profile.scores],
+  );
+  const list = useMemo(() => {
+    const list = searchSongs(catalog, q).flatMap((s) => {
+      if (!f.song(s)) return [];
+      if (has("liked") && !saved.includes(s.id)) return [];
+      if (kind && (kind === "utage") !== s.id >= 100000) return [];
+      // Keep the card, detail panel and preview on the same matching chart.
+      const charts = (["dx", "standard"] as const)
+        .flatMap((type) => {
+          if (kind && kind !== "utage" && kind !== type) return [];
+          return s.difficulties[type]
+            .filter(
+              (d) =>
+                (!level || d.level === level) &&
+                (!f.v.difficulty || d.difficulty === Number(f.v.difficulty)) &&
+                f.chart(d.level_value, d.jp),
+            )
+            .map((d) => ({ id: s.id, type, index: d.difficulty }));
+        })
+        .filter(
+          (c) =>
+            (!has("played") || played.has(scoreKey(c))) &&
+            (!has("missing") || !played.has(scoreKey(c))),
+        );
+      const previews = charts.filter(canPlay);
+      const candidates = previews.length || has("preview") ? previews : charts;
+      const selected = candidates.find((c) => c.index === 3) ?? candidates[0];
+      return selected ? [{ song: s, selected }] : [];
+    });
+    if (f.v.sort)
+      list.sort(({ song: a }, { song: b }) =>
+        f.v.sort === "BPM 从高到低"
+          ? b.bpm - a.bpm
+          : f.v.sort === "BPM 从低到高"
+            ? a.bpm - b.bpm
+            : f.v.sort === "曲名 A–Z"
+              ? a.title.localeCompare(b.title, "zh-CN")
+              : a.id - b.id,
       );
-    const previews = charts.filter(canPlay);
-    const candidates = previews.length || has("preview") ? previews : charts;
-    const selected = candidates.find((c) => c.index === 3) ?? candidates[0];
-    return selected ? [{ song: s, selected }] : [];
-  });
-  if (f.v.sort)
-    list.sort(({ song: a }, { song: b }) =>
-      f.v.sort === "BPM 从高到低"
-        ? b.bpm - a.bpm
-        : f.v.sort === "BPM 从低到高"
-          ? a.bpm - b.bpm
-          : f.v.sort === "曲名 A–Z"
-            ? a.title.localeCompare(b.title, "zh-CN")
-            : a.id - b.id,
-    );
+    return list;
+  }, [catalog, q, f, scopes, saved, kind, level, played]);
   const size = 18;
   const pageIdx = Math.min(
     page,

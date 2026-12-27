@@ -1,5 +1,12 @@
 import { preferred, chartLink } from "./ChartPlayer";
-import { useEffect, useState, createContext, useContext, useRef } from "react";
+import {
+  useMemo,
+  useEffect,
+  useState,
+  createContext,
+  useContext,
+  useRef,
+} from "react";
 import {
   Heart,
   Search,
@@ -84,7 +91,11 @@ export function SearchInput({
         placeholder={placeholder}
         value={value}
         onKeyDown={(e) => {
-          if (e.key === "Escape") change("");
+          if (e.key === "Escape" && value && !e.nativeEvent.isComposing) {
+            e.preventDefault();
+            e.stopPropagation();
+            change("");
+          }
         }}
         onChange={(e) => change(e.target.value)}
       />
@@ -124,20 +135,25 @@ export function QuickSearch({
   useEffect(() => {
     entry.current?.focus();
   }, []);
-  const suggested = [
-    ...new Set([
-      ...saved,
-      ...profile.recent.map((x) => x.id),
-      ...profile.scores.slice(0, 6).map((x) => x.id),
-    ]),
-  ].slice(0, 6);
-  const pool = playing ? catalog.filter((s) => preferred(s)) : catalog;
-  const suggestions = suggested
-    .map((id) => pool.find((s) => s.id === id))
-    .filter((s): s is Song => !!s);
-  const results = (
-    q.trim() ? searchSongs(pool, q) : suggestions.length ? suggestions : pool
-  ).slice(0, 7);
+  const pool = useMemo(
+    () => (playing ? catalog.filter((s) => preferred(s)) : catalog),
+    [catalog, playing],
+  );
+  const results = useMemo(() => {
+    if (q.trim()) return searchSongs(pool, q).slice(0, 7);
+    const suggested = [
+      ...new Set([
+        ...saved,
+        ...profile.recent.map((x) => x.id),
+        ...profile.scores.slice(0, 6).map((x) => x.id),
+      ]),
+    ].slice(0, 6);
+
+    const suggestions = suggested
+      .map((id) => pool.find((s) => s.id === id))
+      .filter((s): s is Song => !!s);
+    return (suggestions.length ? suggestions : pool).slice(0, 7);
+  }, [q, pool, saved, profile]);
   const submit = (song?: Song) => {
     if (song) {
       onClose();

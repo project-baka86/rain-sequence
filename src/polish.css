@@ -468,19 +468,19 @@ h1 {
   font-size: 22px;
 }
 .lv0 {
-  color: #118551;
+  color: #08633f;
 }
 .lv1 {
-  color: #b06806;
+  color: #854900;
 }
 .lv2 {
-  color: #d44162;
+  color: #ab2348;
 }
 .lv3 {
-  color: #813ace;
+  color: #6824ad;
 }
 .lv4 {
-  color: #b443ac;
+  color: #912083;
 }
 [data-theme="dark"] .lv0 {
   color: #4ad495;
@@ -516,11 +516,11 @@ h1 {
   background: #fff1ad;
 }
 .type {
-  color: #b96706;
+  color: #904800;
   background: #fff0cf;
 }
 .type.standard {
-  color: #2968c7;
+  color: #1b55a6;
 }
 [data-theme="dark"] .type {
   background: #543b26;

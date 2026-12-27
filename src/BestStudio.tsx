@@ -16,7 +16,7 @@ import {
   type Score,
 } from "../shared/model";
 import { usePrefs } from "./preferences";
-import { inlineImage, coverPath, Modal } from "./ui";
+import { scoreArtwork, coverPath, Modal } from "./ui";
 import "./best-studio.css";
 
 const templates = [
@@ -50,11 +50,11 @@ async function assets(p: Profile, avatar: string) {
   const urls = new Map<string, string>([["dragon", "/dragon.webp"]]);
   if (avatar.startsWith("data:image/")) urls.set("avatar", avatar);
   for (const s of [...p.old, ...p.fresh]) {
-    const url = inlineImage(s.id) || coverPath(s.id);
+    const url = scoreArtwork(s.id) || coverPath(s.id);
     if (url.startsWith("/") || url.startsWith("data:image/"))
       urls.set(String(s.id), url);
     const name = rank(s);
-    urls.set(name, inlineImage(name) || "/ratings/" + name + ".png");
+    urls.set(name, scoreArtwork(name) || "/ratings/" + name + ".png");
   }
   const images: Assets = new Map();
   await Promise.all(

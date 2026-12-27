@@ -4,21 +4,22 @@ const browser = await chromium.launch({
   executablePath: process.env.CHROME_PATH || "/usr/bin/chromium",
   args: ["--no-sandbox"],
 });
+const theme = process.env.THEME || "dark";
 const base = process.env.APP || "http://localhost:3000";
 try {
   const page = await browser.newPage({
     viewport: { width: Number(process.env.WIDTH || 1280), height: 920 },
-    colorScheme: "dark",
+    colorScheme: theme,
     serviceWorkers: "block",
   });
   await page.route("https://**/*", (r) => r.abort());
   await page.addInitScript(
-    (accent) =>
+    ({ accent, theme }) =>
       localStorage.setItem(
         "maipulse.preferences",
-        JSON.stringify({ theme: "dark", accent, less: true }),
+        JSON.stringify({ theme, accent, less: true }),
       ),
-    process.env.ACCENT || "blue",
+    { accent: process.env.ACCENT || "blue", theme },
   );
   const errors = [];
   for (const route of [
@@ -33,9 +34,13 @@ try {
     "login",
   ]) {
     await page.goto(base + "/#" + route);
-    await page.waitForSelector("html[data-theme=dark] main");
+    await page.waitForSelector(`html[data-theme=${theme}] main`);
     await page.waitForTimeout(600);
     await page.evaluate(() => document.fonts.ready);
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - innerWidth,
+    );
+    if (overflow > 1) errors.push([route, overflow + "px overflow"]);
     if (process.env.CAPTURE)
       await page.screenshot({
         path: process.env.CAPTURE + "/" + route.split("?")[0] + ".png",

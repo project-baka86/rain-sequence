@@ -21,11 +21,11 @@ try {
   });
   await p.getByLabel("按评级筛选").selectOption("SSS+");
   const first = p.locator(".scoreRow").first();
-  await first.locator('.cover img[src^="data:"]').waitFor();
+  await first.locator('.cover img[src*="/assets/"]').waitFor();
   await first
     .locator(".cover img, .awardImage, .resultIcon")
     .evaluateAll((els) => Promise.all(els.map((e) => e.decode())));
-  assert.equal(await first.locator('img[src^="data:"]').count(), 3);
+  assert.equal(await first.locator('img[src*="/assets/"]').count(), 3);
   await p.waitForTimeout(500);
   if (process.env.SHOTS)
     await p.screenshot({ path: process.env.SHOTS + "/maiPulse-mobile.png" });

@@ -112,11 +112,12 @@ export function Menu({
   const [open, set] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
+    if (!open) return;
     const close = (e: Event) => {
       if (!ref.current?.contains(e.target as Node)) set(false);
     };
     const esc = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && open) {
+      if (e.key === "Escape") {
         set(false);
         ref.current?.querySelector("button")?.focus();
       }
@@ -335,13 +336,13 @@ export function Modal({
   );
 }
 // Bundled score artwork also works when the static asset host is unavailable.
-const inlineImages = import.meta.glob<string>("./inline/*.webp", {
+const scoreArtworks = import.meta.glob<string>("./inline/*.webp", {
   eager: true,
-  query: "?inline",
+  query: "?no-inline",
   import: "default",
 });
-export const inlineImage = (name: string | number) =>
-  inlineImages["./inline/" + name + ".webp"];
+export const scoreArtwork = (name: string | number) =>
+  scoreArtworks["./inline/" + name + ".webp"];
 declare const __JACKETS__: number[];
 const cached = new Set(__JACKETS__);
 export const coverPath = (id: number) =>
@@ -352,7 +353,7 @@ export const coverPath = (id: number) =>
       : "";
 export function Cover({ id, title }: { id: number; title: string }) {
   const [failed, set] = useState(-1);
-  const src = failed === id ? inlineImage(id) : coverPath(id);
+  const src = failed === id ? scoreArtwork(id) : coverPath(id);
   return (
     <span
       className="cover"
@@ -410,7 +411,7 @@ export function Insignia({
   return (
     <img
       className={styleName}
-      src={inlineImage(name) || "/ratings/" + name + ".png"}
+      src={scoreArtwork(name) || "/ratings/" + name + ".png"}
       onError={() => fail(name)}
       title={label}
       alt={label}

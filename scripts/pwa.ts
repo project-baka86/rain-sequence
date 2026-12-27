@@ -15,7 +15,7 @@ const urls = [
   "/app-180.png",
   "/app-mask.png",
   ...readdirSync(dir + "/assets")
-    .filter((s) => /\.(js|css)$|latin-wght/.test(s))
+    .filter((s) => /\.(js|css)$|latin-wght|^UI_.*\.webp$/.test(s))
     .map((s) => "/assets/" + s),
   ...(preview
     ? [
