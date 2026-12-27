@@ -108,11 +108,19 @@ function Patterns({
     if (group) group.count++;
   }
   const peak = Math.max(1, ...groups.map((g) => g.count));
+  const occupied = groups.flatMap((g, i) => (g.count ? [i] : []));
+  const position = focus === null ? -1 : occupied.indexOf(focus);
   const current = focus !== null ? groups[focus] : null;
   const rows = filtered.filter(
     (p) => !current || (p.measure >= current.from && p.measure <= current.to),
   );
-  if (chronological) rows.sort((a, b) => a.beat - b.beat);
+  if (chronological)
+    rows.sort(
+      (a, b) =>
+        a.measure - b.measure ||
+        (Number.isFinite(a.beat) ? a.beat : Infinity) -
+          (Number.isFinite(b.beat) ? b.beat : Infinity),
+    );
   const labels = new Map<string, number>();
   for (const p of items) labels.set(p.label, (labels.get(p.label) || 0) + 1);
   const tags = [...labels].sort((a, b) => b[1] - a[1]);
@@ -169,6 +177,25 @@ function Patterns({
               );
             })}
           </div>
+          <div className="heatNav" role="group" aria-label="难点区间导航">
+            <button
+              disabled={position <= 0}
+              onClick={() => select(occupied[position - 1])}
+            >
+              上一区间
+            </button>
+            <button
+              onClick={() => select(groups.findIndex((g) => g.count === peak))}
+            >
+              定位峰值
+            </button>
+            <button
+              disabled={position >= occupied.length - 1}
+              onClick={() => select(occupied[position + 1])}
+            >
+              {focus === null ? "首个区间" : "下一区间"}
+            </button>
+          </div>
           <div aria-live="polite">
             {current ? (
               <>
@@ -192,9 +219,9 @@ function Patterns({
           onChange={(e) => filter(e.target.value)}
         >
           <option value="">全部难点 · {items.length}</option>
-          {[...new Set(items.map((p) => p.label))].map((l) => (
+          {Array.from(labels, ([l, count]) => (
             <option key={l} value={l}>
-              {l} · {items.filter((p) => p.label === l).length}
+              {l} · {count}
             </option>
           ))}
         </select>

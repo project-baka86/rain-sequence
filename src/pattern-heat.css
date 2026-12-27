@@ -55,3 +55,19 @@
   outline: 2px solid var(--ink);
   outline-offset: 1px;
 }
+.heatNav {
+  margin-bottom: 8px;
+}
+.heatNav button {
+  flex: 1 0 auto;
+  min-height: 40px;
+  padding: 4px;
+  border-radius: 10px;
+  background: var(--tonal);
+  color: var(--deep);
+  font-weight: 650;
+}
+.heatNav button:disabled {
+  background: transparent;
+  color: var(--muted);
+}

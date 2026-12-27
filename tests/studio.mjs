@@ -49,14 +49,14 @@ try {
                     },
                     {
                       label: "扫键",
-                      measure: 2,
+                      measure: 4,
                       beat: 8,
                       details: "test",
                       id: "b",
                     },
                     {
                       label: "交互",
-                      measure: 2,
+                      measure: 4,
                       beat: 9,
                       details: "test",
                       id: "c",
@@ -151,10 +151,22 @@ try {
   assert.match(report, /25.0%/);
   assert.doesNotMatch(report, /偏差|NaN|undefined/);
   await click("难点");
-  await click("第 2 小节 · 2 处难点");
+  await click("定位峰值");
+  assert.ok(
+    await page
+      .getByRole("button", { name: "下一区间", exact: true })
+      .isDisabled(),
+  );
+  await click("上一区间");
+  assert.equal(await page.locator(".patternRows article").count(), 1);
+  await click("下一区间");
   assert.equal(await page.locator(".patternRows article").count(), 2);
   await click("交互 × 2");
-  assert.equal(await page.locator(".heatCells button").count(), 2);
+  assert.equal(await page.locator(".heatCells button").count(), 4);
+  await click("首个区间");
+  await click("下一区间");
+  assert.match(await page.locator(".patternRows").innerText(), /第 4 小节/);
+  await click("清除区间");
   await click("第 1 小节 · 1 处难点");
   assert.equal(await page.locator(".patternRows article").count(), 1);
   assert.ok(await page.evaluate(() => document.body.scrollWidth <= innerWidth));
