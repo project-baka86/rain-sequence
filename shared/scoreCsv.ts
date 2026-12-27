@@ -1,3 +1,4 @@
+import { stampKind, stampLabels } from "./scoreTime.ts";
 import { difficulties, grade, type Score } from "./model.ts";
 
 function cell(value: string | number) {
@@ -25,15 +26,7 @@ export function scoreCsv(rows: readonly Score[]) {
       s.fc,
       s.fs,
       s.playCount ?? "",
-      !s.time
-        ? ""
-        : s.timeSource === "upload"
-          ? "上传"
-          : s.timeSource === "last"
-            ? "最后游玩"
-            : s.timeSource === "play"
-              ? "游玩"
-              : "未标明",
+      stampKind(s) === "missing" ? "" : stampLabels[stampKind(s)],
       s.time ?? "",
     ]
       .map(cell)

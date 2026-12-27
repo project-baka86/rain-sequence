@@ -28,6 +28,20 @@ try {
   const lines = csv.trim().split("\r\n").slice(1);
   assert.equal(lines.length, count);
   assert(lines.every((line) => line.includes('"SSS+"')));
+  await p.locator(".moreToggle").click();
+  const dates = p.locator(".refinePanel input[type=date]");
+  await dates.first().fill("2099-01-02");
+  await dates.last().fill("2099-01-01");
+  await p.getByText("截止日期不能早于起始日期").waitFor();
+  assert(await btn.isDisabled());
+  assert(
+    await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+  );
+  await p.locator(".clearAll").click();
+  assert(await btn.isEnabled());
+  await p.getByLabel("时间来源", { exact: true }).selectOption("upload");
+  assert(await btn.isDisabled());
+  await p.locator(".clearAll").click();
   await p.getByLabel("搜索成绩").fill("noresultsquartzxyz98765");
   await p.locator(".scoreExport button:disabled").waitFor();
   console.log("CSV mobile filter and empty result passed", count);

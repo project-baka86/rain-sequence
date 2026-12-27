@@ -1,3 +1,4 @@
+import { matchesStamp, stampLabels } from "../shared/scoreTime";
 import { useState, useMemo, useId } from "react";
 import { SlidersHorizontal, RotateCcw, ChevronDown, X } from "lucide-react";
 import { motion } from "motion/react";
@@ -17,6 +18,9 @@ const genre = (s: Song) =>
     ? "niconico & VOCALOID"
     : genres[s.genre] || s.genre;
 const blank = {
+  stamp: "",
+  from: "",
+  to: "",
   genre: "",
   jp: "",
   minDs: "",
@@ -79,6 +83,7 @@ export function useFilters(catalog: Song[], go: (n: number) => void) {
   function score(s: Score) {
     const item = options.songs.get(s.id);
     return (
+      matchesStamp(s, v.stamp, v.from, v.to) &&
       song(item) &&
       chart(
         s.ds,
@@ -139,6 +144,7 @@ export function More({
               ["utage", "宴会场"],
             ],
           ],
+          ["stamp", "时间来源", Object.entries(stampLabels)],
           ["level", "等级", pairs(options.levels)],
           ["era", "新旧曲", pairs(["新曲", "旧曲"])],
           ["fc", "连击标记", awards(["fc", "fcp", "ap", "app"])],
@@ -167,6 +173,8 @@ export function More({
       ["minRa", "maxRa", "Rating", 1],
     );
   const labels = new Map<Field, string>();
+  if (v.from) labels.set("from", "起始日 · " + v.from);
+  if (v.to) labels.set("to", "截止日 · " + v.to);
   for (const [k, name, list] of fields)
     if (v[k])
       labels.set(k, name + " · " + list.find(([val]) => val === v[k])?.[1]);
@@ -231,6 +239,20 @@ export function More({
               </select>
             </label>
           ))}
+          {scores &&
+            (["from", "to"] as const).map((k) => (
+              <label key={k}>
+                {k === "from" ? "起始日期" : "截止日期"}（本地）
+                <input
+                  type="date"
+                  value={v[k]}
+                  onChange={(e) => change(k, e.target.value)}
+                />
+                {k === "to" && v.from && v.to && v.from > v.to && (
+                  <small role="alert">截止日期不能早于起始日期</small>
+                )}
+              </label>
+            ))}
           {ranges.map(([lo, hi, name, step]) => (
             <div key={lo}>
               {name}

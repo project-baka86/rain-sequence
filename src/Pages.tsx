@@ -1,3 +1,4 @@
+import { stampKind, stampLabels } from "../shared/scoreTime";
 import { scoreCsv } from "../shared/scoreCsv";
 import { checkpoint } from "./WorkspaceSync";
 import { Impressions } from "./Impressions";
@@ -308,7 +309,12 @@ function ScoreRow({
         {s.ra}
         <small> RA</small>
       </b>
-      <span className="time">{pos ? s.ds.toFixed(1) : dateText(s.time)}</span>
+      <span
+        className="time"
+        title={pos ? undefined : stampLabels[stampKind(s)]}
+      >
+        {pos ? s.ds.toFixed(1) : dateText(s.time)}
+      </span>
       <ChevronRight className="rowArrow" size={17} />
     </button>
   );
@@ -1189,9 +1195,10 @@ export function Detail({
                   <Award code={s.fs} />
                 </b>
               </div>
-              {s.time && (
+              {s.time && stampKind(s) !== "missing" && (
                 <small>
                   <Clock3 size={14} />
+                  {stampLabels[stampKind(s)]} ·{" "}
                   {new Date(s.time).toLocaleString("zh-CN")}
                 </small>
               )}

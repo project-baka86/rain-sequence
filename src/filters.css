@@ -65,6 +65,7 @@
   min-width: 0;
 }
 .refinePanel select,
+.refinePanel input[type="date"],
 .interval input {
   width: 100%;
   height: 40px;
@@ -128,5 +129,16 @@
 @media (min-width: 1240px) {
   .library .refinePanel {
     grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+[data-theme="dark"] .refinePanel input[type="date"] {
+  color-scheme: dark;
+}
+@media (max-width: 720px) {
+  .refinePanel label:has(input[type="date"]) {
+    grid-column: 1 / -1;
+  }
+  .refinePanel input[type="date"] {
+    font-size: 16px;
   }
 }
