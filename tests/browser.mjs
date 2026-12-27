@@ -214,7 +214,7 @@ try {
   );
   assert.equal(archive.scores.length, 2);
   await click("删除当前档案");
-  await click("再次点击，永久删除此档案");
+  await click("再次点击，删除档案和本机训练记录");
   await wait(".dataBadge.demo");
   console.log("Mobile ADX upload, reload, export, deletion OK");
 } finally {

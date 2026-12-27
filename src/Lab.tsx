@@ -185,6 +185,10 @@ export function Lab(props: ToolProps) {
   function submit(raw: string) {
     const v = raw.trim().normalize("NFKC");
     if (!v) return;
+    if (["训练中心", "智能训练", "每日挑战"].includes(v)) {
+      location.hash = "train";
+      return;
+    }
     set("");
     const tool = tools.find(([, name]) => name === v);
     if (tool && v !== "猜歌") {
@@ -309,6 +313,7 @@ export function Lab(props: ToolProps) {
           {!suggestions.length && (
             <div className="labChips">
               {[
+                "训练中心",
                 "今日舞萌",
                 "紫14+",
                 "随个DX14",

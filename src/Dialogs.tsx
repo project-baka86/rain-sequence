@@ -1,3 +1,4 @@
+import { coachStorageKey } from "./PracticeRoute";
 import { stamp } from "../shared/uploads";
 import { Access, useLinks, Connections } from "./access";
 
@@ -504,13 +505,21 @@ export function ArchiveSettings({
                   undefined,
                   true,
                 );
+                try {
+                  const key = await coachStorageKey(p);
+                  localStorage.removeItem(key);
+                  localStorage.removeItem(key + ".recaps");
+                } catch {
+                  fail("已删除档案，本机训练数据未能清除。");
+                  return;
+                }
                 demo();
               } catch (e) {
                 fail((e as Error).message);
               }
             }}
           >
-            {confirm ? "再次点击，永久删除此档案" : "删除当前档案"}
+            {confirm ? "再次点击，删除档案和本机训练记录" : "删除当前档案"}
             <Trash2 size={18} />
           </button>
         </>

@@ -9,6 +9,7 @@ const urls = [
   "/dragon.webp",
   "/banner.webp",
   "/logo.svg",
+  "/nether-quartz.png",
   "/app-192.png",
   "/app-512.png",
   "/app-180.png",

@@ -1,0 +1,60 @@
+.handPager,
+.handNote {
+  display: grid;
+  align-items: center;
+  gap: 6px;
+}
+.handPager {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  margin-bottom: 8px;
+}
+.handNote {
+  grid-template-columns: minmax(0, 1fr) 42px 42px;
+  border-top: 1px solid var(--line);
+  padding: 4px 0;
+}
+.handPager select,
+.handNotes .handNote button,
+.handPager button {
+  min-height: 40px;
+  padding: 4px 8px;
+  border-radius: 14px;
+  background: var(--soft);
+  color: var(--sub);
+  font-size: 12px;
+  font-weight: 650;
+}
+.handPager select {
+  min-width: 0;
+  border: 1px solid var(--line);
+  padding: 2px;
+}
+.handNote button:first-child {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+  background: transparent;
+  color: var(--deep);
+  padding: 4px;
+}
+.handNote button b {
+  display: block;
+  font-size: 11px;
+}
+.handNote button[aria-pressed="true"] {
+  background: var(--primary);
+  color: white;
+}
+.handNote button:last-child[aria-pressed="true"] {
+  background: #ad3d72;
+}
+.handPager button:disabled {
+  opacity: 0.45;
+}
+.handNotes summary {
+  font-weight: 700;
+  color: var(--ink);
+  cursor: pointer;
+}

@@ -106,12 +106,6 @@
 [data-accent="dragon"] .face.player {
   box-shadow: 0 0 18px #c2b1fa89;
 }
-[data-accent="dragon"] .logo path:nth-child(even) {
-  stroke: var(--accent);
-}
-[data-accent="dragon"] .logo strong {
-  color: var(--accent);
-}
 [data-accent="dragon"] .navHighlight {
   background: var(--metal);
 }

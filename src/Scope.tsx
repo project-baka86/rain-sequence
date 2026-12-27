@@ -1,9 +1,11 @@
 import "./drills.css";
+import "./duo.css";
 import type { DensitySource } from "../shared/research";
 export type Jump = { beat: number } | { range: [number, number] };
 import { usePrefs, rates, mirrors, mirrorNames } from "./preferences";
 import { memo, useLayoutEffect, useEffect, useRef, useState } from "react";
 import {
+  Columns2,
   Bookmark,
   Repeat2,
   ChevronDown,
@@ -58,6 +60,7 @@ const DensityBars = memo(function DensityBars({
 });
 function ChartSurface({
   track,
+  second = false,
   time,
   speed,
   playing,
@@ -67,6 +70,7 @@ function ChartSurface({
   stats,
 }: {
   track: Track;
+  second?: boolean;
   time: number;
   speed: number;
   playing: boolean;
@@ -116,12 +120,19 @@ function ChartSurface({
     cursor.current = time;
     renderer.current?.renderFrame(track.chart, track.beat(time), 4);
   }, [track, time, speed, playing, rate, mirror, fx, stats]);
-  return <canvas aria-label="落雪谱面预览" ref={canvas} />;
+  return (
+    <canvas
+      aria-label={second ? "对照谱面预览" : "落雪谱面预览"}
+      data-diff={track.chart.difficulty}
+      ref={canvas}
+    />
+  );
 }
 export default function Scope({
   file,
   onResearch,
   diff,
+  levels,
   expandControl,
   jump,
 }: {
@@ -130,8 +141,10 @@ export default function Scope({
   expandControl: React.ReactNode;
   jump?: Jump;
   diff: number;
+  levels: { diff: number; name: string }[];
 }) {
-  const [track, set] = useState<Track>(),
+  const [loaded, set] = useState<{ track: Track; raw: string }>(),
+    [second, compare] = useState<{ diff: number; track?: Track }>(),
     [error, fail] = useState(""),
     [attempt, retry] = useState(0);
   useEffect(() => {
@@ -149,7 +162,7 @@ export default function Scope({
       .then((v) => {
         if (c.signal.aborted) return;
         const track = timeline(v, diff);
-        set(track);
+        set({ track, raw: v });
         onResearch(track.source);
       })
       .catch(() => {
@@ -157,7 +170,7 @@ export default function Scope({
       });
     return () => c.abort();
   }, [file, diff, attempt]);
-  if (!track)
+  if (!loaded)
     return (
       <div className="empty stageEmpty">
         {error ? (
@@ -183,16 +196,68 @@ export default function Scope({
       </div>
     );
   return (
-    <Deck jump={jump} expandControl={expandControl} track={track} id={file} />
+    <>
+      {levels.length > 1 && (
+        <div className="duoPicker">
+          <label>
+            <span>
+              <Columns2 size={16} />
+              双谱对照
+            </span>
+            <select
+              aria-label="对照难度"
+              value={second?.diff ?? 0}
+              onChange={(e) => {
+                const other = +e.target.value;
+                if (!other) return compare(undefined);
+                // Same chart family and recording. Parse once per selection, never start a second audio clock.
+                try {
+                  compare({ diff: other, track: timeline(loaded.raw, other) });
+                } catch {
+                  compare({ diff: other });
+                }
+              }}
+            >
+              <option value={0}>关闭</option>
+              {levels
+                .filter((x) => x.diff !== diff)
+                .map((x) => (
+                  <option value={x.diff} key={x.diff}>
+                    {x.name}
+                  </option>
+                ))}
+            </select>
+          </label>
+          {second && !second.track && (
+            <p role="alert">对照难度缺少有效谱面，主谱仍可播放。</p>
+          )}
+          {second?.track && (
+            <small>共用主谱进度与倍速，节奏条及练习标注以主谱为准。</small>
+          )}
+        </div>
+      )}
+      <Deck
+        jump={jump}
+        expandControl={expandControl}
+        track={loaded.track}
+        id={file}
+        alternate={second?.track}
+        names={levels}
+      />
+    </>
   );
 }
 function Deck({
+  alternate,
+  names,
   track,
   id,
   expandControl,
   jump,
 }: {
   track: Track;
+  alternate?: Track;
+  names: { diff: number; name: string }[];
   id: number;
   expandControl: React.ReactNode;
   jump?: Jump;
@@ -342,9 +407,38 @@ function Deck({
   const index = Math.min(track.density.length - 1, Math.floor(time / span));
   const peakIndex = track.density.indexOf(high);
   const peakTime = (peakIndex + 0.5) * span;
+  const [showTempo, setTempo] = useState(true);
+  const [beforePractice, remember] = useState<{
+    a: number;
+    b: number;
+    rate: number;
+    looping: boolean;
+    time: number;
+    playing: boolean;
+  }>();
+  const bpm = +track.bpmAt(time).toFixed(2);
+  const line = track.tempo;
+  function togglePractice() {
+    if (beforePractice) {
+      const state = beforePractice;
+      remember(undefined);
+      pace(state.rate);
+      start(state.a);
+      end(state.b);
+      repeat(state.looping);
+      seek(state.time);
+      run(state.playing);
+    } else {
+      remember({ a, b, rate, looping, time, playing });
+      segment(peakTime - 3, peakTime + 5);
+      pace(Math.min(rate, 0.75));
+      run(true);
+    }
+  }
+
   return (
     <>
-      <div className="disc lxStage">
+      <div className={"disc lxStage" + (alternate ? " duoStage" : "")}>
         <audio
           ref={audio}
           preload="none"
@@ -352,16 +446,30 @@ function Deck({
           src={"https://assets2.lxns.net/maimai/music/" + (id % 10000) + ".mp3"}
           onError={() => offline(true)}
         />
-        <ChartSurface
-          track={track}
-          time={time}
-          speed={speed}
-          playing={playing}
-          rate={rate}
-          mirror={mirror}
-          stats={stats}
-          fx={fx}
-        />
+        {(alternate ? [track, alternate] : [track]).map((chart, i) => (
+          <div className="duoSurface" key={chart.chart.difficulty}>
+            {alternate && (
+              <span>
+                {i ? "对照" : "主谱"} ·{" "}
+                {names.find((x) => x.diff === chart.chart.difficulty)?.name}
+              </span>
+            )}
+            <div className="duoScreen">
+              <ChartSurface
+                track={chart}
+                second={i === 1}
+                time={time}
+                speed={speed}
+                playing={playing}
+                rate={rate}
+                mirror={mirror}
+                stats={stats}
+                fx={fx}
+              />
+              {i === 1 && time >= chart.duration && <small>对照谱已结束</small>}
+            </div>
+          </div>
+        ))}
       </div>
       <div className="transport">
         <div
@@ -385,6 +493,32 @@ function Deck({
             峰值 {seconds(peakTime)} ↗
           </button>
         </div>
+        <div className="tempoTools">
+          {line.path ? (
+            <button
+              className="tempoLabel"
+              aria-label="显示 BPM 曲线"
+              title={"原谱 BPM " + line.min + "–" + line.max}
+              aria-pressed={showTempo}
+              onClick={() => setTempo(!showTempo)}
+            >
+              <span aria-hidden="true" />
+              BPM {bpm}
+            </button>
+          ) : (
+            <span className="tempoLabel">BPM {bpm}</span>
+          )}
+          <button
+            className="peakMode"
+            disabled={!high}
+            aria-pressed={!!beforePractice}
+            onClick={togglePractice}
+          >
+            {beforePractice
+              ? "还原练习前状态"
+              : "最密段慢练 · " + Math.min(rate, 0.75) + "×"}
+          </button>
+        </div>
         <div className="scrub rhythmBars">
           {looping && (
             <span
@@ -397,6 +531,16 @@ function Deck({
             />
           )}
           <DensityBars track={track} index={index} high={high} />
+          {line.path && showTempo && (
+            <svg
+              className="tempoCurve"
+              viewBox="0 0 1000 46"
+              preserveAspectRatio="none"
+              aria-hidden="true"
+            >
+              <path d={line.path} vectorEffect="non-scaling-stroke" />
+            </svg>
+          )}
           <b style={{ left: (100 * time) / track.duration + "%" }} />
           <input
             aria-label="播放进度"

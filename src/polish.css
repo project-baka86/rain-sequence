@@ -22,29 +22,20 @@
   letter-spacing: -1.2px;
   padding-right: 3px;
 }
-.logo svg {
-  width: 39px;
-  stroke: var(--primary);
+.logo img,
+.authWordmark img {
+  image-rendering: pixelated;
+  filter: drop-shadow(0 2px 1px #311e3133);
 }
-.logo path {
-  transform-box: fill-box;
-  transform-origin: center;
+.logo img {
+  width: 36px;
+  height: auto;
+  flex-shrink: 0;
 }
-.logo path:nth-child(2) {
-  stroke: var(--accent);
-  animation-delay: 0.064s !important;
-}
-.logo path:nth-child(3) {
-  stroke: var(--ink);
-  animation-delay: 0.128s !important;
-}
-.logo path:nth-child(4) {
-  stroke: #ffc414;
-  animation-delay: 0.192s !important;
-}
-.logo:hover path,
-.logo:focus-visible path {
-  animation: wave 0.55s ease-in-out 2;
+@media (prefers-reduced-motion: no-preference) {
+  :root:not(.less) .logo:is(:hover, :focus-visible) img {
+    transform: translateY(-2px) rotate(-8deg);
+  }
 }
 nav button {
   font-weight: 630;
@@ -76,7 +67,7 @@ nav button.active:hover {
 .rowArrow,
 .quickOpen kbd,
 .textButton svg,
-.logo svg {
+.logo img {
   transition: transform 0.38s var(--ease);
 }
 .settingsBtn:hover svg {
@@ -1501,7 +1492,7 @@ body:has(.theater) nav {
   .logo {
     font-size: 24px;
   }
-  .logo svg {
+  .logo img {
     width: 32px;
   }
   nav button {
@@ -1582,7 +1573,7 @@ body:has(.theater) nav {
   .logo {
     font-size: 21px;
   }
-  .logo svg {
+  .logo img {
     width: 28px;
     margin-right: 4px;
   }
@@ -1828,7 +1819,7 @@ body:has(.theater) nav {
     font-size: 24px;
     letter-spacing: -1px;
   }
-  .logo svg {
+  .logo img {
     width: 32px;
     margin-right: 6px;
   }
@@ -2488,7 +2479,7 @@ body:has(.theater) nav {
   .logo {
     font-size: 21px;
   }
-  .logo svg {
+  .logo img {
     width: 27px;
     margin-right: 5px;
   }

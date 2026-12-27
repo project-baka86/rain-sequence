@@ -386,6 +386,7 @@ export function Overview({
     <>
       <Hero p={p} notify={notify} onBest={onBest} />
       <div className="reportTools">
+        <button onClick={() => (location.hash = "train")}>训练中心</button>
         <button onClick={() => (location.hash = "lab?show=舞萌生涯")}>
           舞萌生涯
         </button>

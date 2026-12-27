@@ -22,7 +22,7 @@ import "./practice-route.css";
 
 type TargetEntry = { key: string; target: number; fresh: boolean };
 
-async function storageKey(p: Profile) {
+export async function storageKey(p: Profile) {
   let id = "preview";
   if (!showcase) {
     const account = await request<{ name: string | null }>("account");
@@ -42,6 +42,10 @@ async function storageKey(p: Profile) {
       ).join("")
     : sourceId;
   return "maiPulse.route." + digest;
+}
+export async function coachStorageKey(p: Profile) {
+  const local = p.source === "local" || p.source === "adx";
+  return (await storageKey(local ? { ...p, name: "archive" } : p)) + ".coach";
 }
 export async function pinRoute(p: Profile, plan: Plan[]) {
   const key = await storageKey(p);

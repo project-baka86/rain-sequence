@@ -1,0 +1,520 @@
+.coach {
+  font-variant-numeric: tabular-nums;
+  padding-bottom: 30px;
+}
+.coachHead,
+.coachGroups {
+  display: grid;
+  gap: 18px;
+  grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr);
+}
+.coachHero,
+.coachAxis,
+.coachGroup {
+  border-radius: 26px;
+  overflow: hidden;
+  border: 1px solid var(--rim);
+  box-shadow: var(--shade);
+  background: var(--plate);
+  min-width: 0;
+}
+.coachHero {
+  position: relative;
+  padding: 30px 32px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  background:
+    linear-gradient(90deg, #0e3298 0%, #1541bcee 27%, transparent 66%),
+    url(/banner.webp) center / cover;
+  color: white;
+}
+.coachLabel,
+.coachStart,
+.coachTitle,
+.coachAxis > div:first-child,
+.coachGroup h3,
+.coachGoal,
+.coachActions,
+.coach button,
+.coach a {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.coach button,
+.coach a {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--deep);
+  text-decoration: none;
+}
+.coachLabel {
+  font:
+    italic 750 13px "Exo 2 Variable",
+    sans-serif;
+  letter-spacing: 1.5px;
+  color: #dceaff;
+}
+.coachHero h2 {
+  font-size: clamp(30px, 3vw, 44px);
+  line-height: 1.25;
+  letter-spacing: -0.04em;
+  margin: 12px 0 6px;
+  color: white;
+}
+.coachHero p {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  font-size: 14px;
+  color: #eef6ff;
+}
+.coachHero p b {
+  font-size: 20px;
+  color: white;
+}
+.coachHero em,
+.coachGoal em {
+  background: #ffdf50;
+  color: #302a07;
+  font-size: 12px;
+  font-style: normal;
+  padding: 3px 7px;
+  border-radius: 8px;
+  font-weight: 850;
+}
+.coachProgress {
+  background: #ffffff45;
+  height: 5px;
+  border-radius: 8px;
+  margin: 22px 0 16px;
+  width: min(270px, 60%);
+}
+.coachProgress span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #ffdc3e;
+  transition: width 0.35s ease;
+}
+.coachStart {
+  gap: 18px;
+  font-size: 14px;
+}
+.coachStart button {
+  background: white;
+  border-radius: 24px;
+  color: #1944bb;
+  padding: 12px 20px;
+  font-size: 15px;
+}
+.coachAxis {
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 16px;
+}
+.coachAxis > div:first-child {
+  justify-content: space-between;
+}
+.coachAxis h3,
+.coachGroup h3,
+.coachTitle h2 {
+  margin: 0;
+  color: var(--ink);
+  font-size: 19px;
+  letter-spacing: -0.03em;
+}
+.coachAxis p,
+.coachGroup p,
+.coachNote {
+  font-size: 13px;
+  color: var(--sub);
+  line-height: 1.6;
+  margin: 0;
+}
+.coachBars {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+}
+.coachBars button {
+  background: var(--soft);
+  border-radius: 12px;
+  padding: 10px;
+  color: var(--sub);
+  min-width: 0;
+}
+.coachBars span {
+  height: 5px;
+  flex: 1;
+  background: var(--line);
+  border-radius: 5px;
+}
+.coachBars i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+}
+.coachBars button[aria-pressed="true"] {
+  background: var(--primary);
+  color: white;
+}
+.coachBars button[aria-pressed="true"] i {
+  background: white;
+}
+.coachBars button[aria-pressed="true"] span {
+  background: #ffffff50;
+}
+.coachTitle {
+  margin: 26px 0 14px;
+  scroll-margin-top: 110px;
+}
+.coachTitle h2 {
+  font-size: 23px;
+  flex: 1;
+}
+.coachTitle button,
+.coachTitle a,
+.coachActions button,
+.coachActions a {
+  background: var(--card);
+  border-radius: 24px;
+  padding: 9px 14px;
+  justify-content: center;
+}
+.coachTitle a,
+.coachActions a {
+  background: var(--tonal);
+}
+.coachGroups {
+  grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr));
+}
+.coachGroup {
+  --phase: #b65514;
+  padding: 18px 20px 4px;
+}
+.coachGroup.phase1 {
+  --phase: #136fb3;
+}
+.coachGroup.phase2 {
+  --phase: #8d45bb;
+}
+.coachGroup h3 {
+  color: color-mix(in srgb, var(--phase) 72%, var(--ink));
+  padding-bottom: 13px;
+  border-bottom: 1px solid var(--line);
+}
+.coachGroup h3 small {
+  margin-left: auto;
+  font:
+    italic 800 22px "Exo 2 Variable",
+    sans-serif;
+  opacity: 0.6;
+}
+.coachGroup article {
+  padding: 16px 0;
+}
+.coachGroup article + article {
+  border-top: 1px solid var(--line);
+}
+.coach .coachSong {
+  justify-content: flex-start;
+  text-align: left;
+  width: 100%;
+  gap: 12px;
+}
+.coachSong .cover {
+  width: 54px;
+  height: 54px;
+  flex: none;
+  border-radius: 13px;
+}
+.coachSong > span:last-child {
+  min-width: 0;
+}
+.coachSong b {
+  display: block;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  color: var(--ink);
+  font-size: 16px;
+}
+.coachSong small {
+  font-size: 12px;
+  color: var(--sub);
+  line-height: 1.9;
+}
+.coachGoal {
+  margin: 13px 0 5px;
+  flex-wrap: wrap;
+  font-size: 14px;
+  color: var(--sub);
+}
+.coachGoal b {
+  font-size: 17px;
+  color: var(--ink);
+}
+.coachGoal em {
+  margin-left: auto;
+  background: var(--tonal);
+  color: var(--deep);
+}
+.coachActions {
+  margin-top: 12px;
+}
+.coachActions button {
+  background: var(--soft);
+  color: var(--sub);
+}
+.coachActions button[aria-pressed="true"] {
+  background: #cdf4e4;
+  color: #115342;
+}
+.coachActions a {
+  margin-left: auto;
+}
+.coachReview {
+  background: var(--tonal);
+  color: var(--deep);
+  border-radius: 16px;
+  font-size: 14px;
+  padding: 14px 16px;
+  margin-bottom: 14px;
+  font-weight: 650;
+}
+.coachNote {
+  margin-top: 16px;
+}
+.coach button:hover,
+.coach a:hover {
+  filter: brightness(0.94);
+}
+@media (max-width: 1000px) {
+  .coachHead {
+    grid-template-columns: 1fr;
+  }
+  .coachBars {
+    grid-template-columns: repeat(6, 1fr);
+  }
+  .coachHero {
+    background-position: 50% 47%;
+  }
+  .coachAxis {
+    gap: 10px;
+    padding: 15px 20px;
+  }
+  .coachGroup {
+    padding: 14px 12px 2px;
+  }
+  .coachGroups {
+    gap: 10px;
+  }
+}
+@media (max-width: 800px) {
+  .coachGroups {
+    grid-template-columns: 1fr;
+  }
+  .coachBars {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .coachGroup {
+    padding: 16px 18px 0;
+  }
+  .coachGroup article {
+    position: relative;
+  }
+  .coachHero {
+    padding: 22px;
+  }
+  .coachHead {
+    gap: 12px;
+  }
+}
+@media (max-width: 540px) {
+  .coachHero {
+    padding: 20px 16px;
+    background-position: 52% center;
+    background-image:
+      linear-gradient(90deg, #102e98 0%, #1034a5db 31%, #1739a52e 88%),
+      url(/banner.webp);
+  }
+  .coachHero h2 {
+    font-size: 28px;
+  }
+  .coachHero p {
+    font-size: 12px;
+  }
+  .coachHero p b {
+    font-size: 16px;
+  }
+  .coachLabel {
+    font-size: 10px;
+    letter-spacing: 1px;
+  }
+  .coachStart button {
+    font-size: 13px;
+    padding: 10px 14px;
+  }
+  .coachTitle h2 {
+    font-size: 19px;
+  }
+  .coachTitle button,
+  .coachTitle a {
+    padding: 8px 10px;
+    font-size: 12px;
+    gap: 4px;
+  }
+  .coachBars button {
+    padding: 9px 7px;
+    gap: 5px;
+    font-size: 12px;
+  }
+  .coachAxis {
+    padding: 15px;
+  }
+  .coachTitle {
+    margin: 18px 0 12px;
+  }
+  .coachHero,
+  .coachAxis,
+  .coachGroup {
+    border-radius: 21px;
+  }
+  .coachHero p,
+  .coachStart strong {
+    text-shadow: 0 1px 4px #001857;
+  }
+}
+@media (max-width: 370px) {
+  .coachBars {
+    grid-template-columns: 1fr 1fr;
+  }
+  .coachTitle button,
+  .coachTitle a {
+    padding: 7px;
+  }
+  .coachGroup {
+    padding-inline: 14px;
+  }
+}
+.goalEditor,
+.reviewArchive {
+  background: var(--plate);
+  border-radius: 20px;
+  border: 1px solid var(--rim);
+  box-shadow: var(--shade);
+  padding: 16px;
+  margin: 0 0 16px;
+}
+.goalEditor,
+.goalEditor label,
+.reviewButtons,
+.coachSummary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.goalEditor label {
+  font-weight: 750;
+  font-size: 14px;
+}
+.goalEditor input {
+  color: var(--ink);
+  background: var(--soft);
+  padding: 9px 12px;
+  width: 110px;
+  min-width: 0;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  font: inherit;
+  font-size: 16px;
+}
+.goalEditor button,
+.reviewButtons button,
+.reviewArchive button {
+  padding: 10px 14px;
+  background: var(--card);
+  border-radius: 22px;
+}
+.goalEditor button[aria-pressed="true"],
+.goalEditor button[type="submit"],
+.reviewButtons button:last-child {
+  background: var(--primary);
+  color: white;
+}
+.goalEditor a {
+  margin-left: auto;
+}
+.coachSummary {
+  justify-content: space-between;
+}
+.coachSummary b {
+  font-size: 17px;
+}
+.reviewRows {
+  margin: 12px 0;
+  color: var(--ink);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.reviewRows p {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--sub);
+}
+.reviewRows > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 100px 104px;
+  align-items: center;
+  padding: 9px 0;
+  border-top: 1px solid var(--line);
+}
+.reviewRows b {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.reviewRows strong {
+  text-align: right;
+  color: var(--deep);
+}
+.reviewArchive {
+  font-size: 14px;
+}
+.reviewArchive summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+.reviewArchive details {
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+  margin-top: 12px;
+}
+@media (max-width: 600px) {
+  .goalEditor label {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .goalEditor button,
+  .reviewButtons button {
+    padding: 9px 11px;
+    font-size: 12px;
+  }
+  .reviewRows > div {
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+  }
+  .reviewRows b {
+    grid-column: 1/-1;
+  }
+  .goalEditor a {
+    margin: 6px auto 0;
+  }
+}

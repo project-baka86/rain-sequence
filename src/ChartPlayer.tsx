@@ -178,6 +178,17 @@ export function ChartPlayer({
             file={file}
             onResearch={(source) => analyze({ url, source })}
             diff={chart.index + 2}
+            levels={variants
+              .filter((v) => v.type === chart.type)
+              .map((v) => ({
+                diff: v.index + 2,
+                name:
+                  difficulties[v.index] +
+                  " " +
+                  (song.difficulties[chart.type].find(
+                    (c) => c.difficulty === v.index,
+                  )?.level ?? ""),
+              }))}
             expandControl={
               <button
                 title={wide ? "退出大屏" : "大屏模式"}
@@ -261,6 +272,7 @@ export function ChartPlayer({
         {research?.url === url && (
           <Research
             key={"research:" + url}
+            chartKey={params(chart)}
             source={research.source}
             jump={(from, to) => {
               locate({ url, range: [from, to] });

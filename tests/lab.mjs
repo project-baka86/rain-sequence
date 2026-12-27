@@ -15,6 +15,19 @@ try {
   await p.route("https://**/*", (route) => route.abort());
   await p.goto(base + "/#lab");
   await p.locator(".labDeck").waitFor();
+  const home = p.getByRole("button", { name: "quartz 首页" });
+  assert.equal(await home.innerText(), "quartz");
+  assert.equal(
+    await home.locator("img").evaluate(async (img) => {
+      await img.decode();
+      return img.naturalWidth;
+    }),
+    16,
+  );
+  await home.click();
+  await p.locator(".idPlate").first().waitFor();
+  await p.goto(base + "/#lab");
+  await p.locator(".labDeck").waitFor();
   const button = (name) => p.getByRole("button", { name, exact: true }).first();
   const check = async (label) => {
     await p.waitForTimeout(420);

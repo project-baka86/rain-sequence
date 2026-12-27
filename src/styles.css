@@ -182,7 +182,7 @@ nav,
   line-height: 1.6;
   border-radius: 8px;
 }
-.logo svg {
+.logo img {
   width: 41px;
   margin-right: 8px;
 }
@@ -1345,7 +1345,7 @@ summary {
   .logo {
     font-size: 22px;
   }
-  .logo svg {
+  .logo img {
     width: 32px;
     margin-right: 4px;
   }

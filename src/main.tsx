@@ -2,6 +2,7 @@ import { checkpoint } from "./WorkspaceSync";
 import { lazy, Suspense } from "react";
 import { FlaskConical } from "lucide-react";
 const Space = lazy(() => import("./Space").then((m) => ({ default: m.Space })));
+const Coach = lazy(() => import("./Coach"));
 const Lab = lazy(() => import("./Lab").then((m) => ({ default: m.Lab })));
 import { SiteBanner } from "./Community";
 import { AuthPage } from "./Auth";
@@ -68,6 +69,7 @@ const hashes = [
   "register",
   "lab",
   "space",
+  "train",
 ];
 const current = () =>
   Math.max(0, hashes.indexOf(location.hash.slice(1).split("?")[0]));
@@ -308,7 +310,7 @@ function App() {
         token,
       );
       if (run === sequence.current) {
-        present(data, stay);
+        present(data, stay || page === 10);
         if (!stay) notify("已切换至 " + data.name);
       }
     } finally {
@@ -358,14 +360,14 @@ function App() {
     };
   }, [page, profile, modal, busy]);
   async function switchTo(s: Source | "demo") {
-    if (s === "demo") return demo();
+    if (s === "demo") return demo(page === 10);
     choose(s);
     if (s === "lxns" || s === "df") {
       open("query");
       return;
     }
     try {
-      await lookup("", "", undefined, s);
+      await lookup("", "", undefined, s, page === 10);
     } catch (e) {
       if (/暂无存档|还没有此档案/.test((e as Error).message)) open("upload");
       else notify((e as Error).message);
@@ -539,24 +541,11 @@ function App() {
             <div className="topbar wrap">
               <button
                 className="logo"
-                aria-label="maiPulse 首页"
+                aria-label="quartz 首页"
                 onClick={() => go(0)}
               >
-                <svg
-                  width="42"
-                  height="42"
-                  viewBox="0 0 44 42"
-                  fill="none"
-                  strokeWidth="7.5"
-                  strokeLinecap="round"
-                  aria-hidden="true"
-                >
-                  <path d="M5 25l3-11" />
-                  <path d="M13.5 33l7-26" />
-                  <path d="M25 32l5.8-21.5" />
-                  <path d="M37 25l2-8" />
-                </svg>
-                mai<span>Pulse</span>
+                <img src="/nether-quartz.png" width={32} height={32} alt="" />
+                <span>quartz</span>
               </button>
               <nav aria-label="主导航">
                 {pages.map((label, slot) => {
@@ -625,8 +614,14 @@ function App() {
             <SiteBanner />
             <div className={"pageBar " + (showSearch ? "withSearch" : "")}>
               <div className="pageHeading">
-                <h1>{page === 5 ? "设置" : pages[page === 8 ? 5 : page]}</h1>
-                {profile && page < 4 && (
+                <h1>
+                  {page === 10
+                    ? "训练中心"
+                    : page === 5
+                      ? "设置"
+                      : pages[page === 8 ? 5 : page]}
+                </h1>
+                {profile && (page < 4 || page === 10) && (
                   <span
                     className={
                       "dataBadge " + (profile.source === "demo" ? "demo" : "")
@@ -744,7 +739,16 @@ function App() {
                   exit={{ opacity: 0, y: -6, transition: { duration: 0.1 } }}
                   transition={{ duration: 0.36, ease: [0.2, 0.85, 0.2, 1] }}
                 >
-                  {page === 8 ? (
+                  {page === 10 ? (
+                    <Suspense fallback={<p>正在生成训练方案…</p>}>
+                      <Coach
+                        upload={() => open("upload")}
+                        p={profile}
+                        catalog={catalog}
+                        inspect={inspect}
+                      />
+                    </Suspense>
+                  ) : page === 8 ? (
                     <Suspense fallback={<p>正在加载实验室…</p>}>
                       <Lab
                         p={profile}
@@ -825,7 +829,7 @@ function App() {
               onClose={close}
               done={(msg, p) => {
                 close();
-                if (p) present(p);
+                if (p) present(p, page === 10);
                 notify(msg);
               }}
             />

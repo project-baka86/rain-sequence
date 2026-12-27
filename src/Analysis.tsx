@@ -408,10 +408,13 @@ export function NoAnalysis({ retry }: { retry: () => void }) {
 
 import { profileSegments, type DensitySource } from "../shared/research";
 import "./rhythm.css";
+import { HandNotes } from "./HandNotes";
 export function Research({
+  chartKey,
   source,
   jump,
 }: {
+  chartKey: string;
   source: DensitySource;
   jump: (from: number, to: number) => void;
 }) {
@@ -426,57 +429,60 @@ export function Research({
   if (!rows.length) return null;
   const selected = [rows[left] || rows[0], rows[right] || rows.at(-1)!];
   return (
-    <details className="breakdown report studyPanel">
-      <summary>谱面研究室 · 分段对比</summary>
-      <div className="reportTabs">
-        {([2, 5, 10] as const).map((n) => (
-          <button
-            key={n}
-            aria-pressed={n === step}
-            onClick={() => {
-              change(n);
-              setLeft(0);
-              setRight(1);
-            }}
-          >
-            {n} 秒
-          </button>
-        ))}
-      </div>
-      <div className="studyRows">
-        {selected.slice(0, rows.length).map((r, i) => (
-          <div key={i}>
-            <label>
-              区间 {i ? "B" : "A"}
-              <select
-                value={rows.indexOf(r)}
-                onChange={(e) => (i ? setRight : setLeft)(+e.target.value)}
-              >
-                {rows.map((item, j) => (
-                  <option key={j} value={j}>
-                    {item.from}–{+item.to.toFixed(2)}s{" "}
-                    {j === highest ? "峰值" : ""}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <strong>{r.rate.toFixed(2)} 个/秒</strong>
-            <progress max={rows[highest].rate || 1} value={r.rate} />
-            {(["tap", "hold", "slide", "touch"] as const).map((type) => (
-              <span key={type}>
-                {type.toUpperCase()} <b>{r[type]}</b>
-              </span>
-            ))}
-            <button onClick={() => jump(r.from, r.to)}>
-              循环练习 {i ? "B" : "A"}
+    <>
+      <details className="breakdown report studyPanel">
+        <summary>谱面研究室 · 分段对比</summary>
+        <div className="reportTabs">
+          {([2, 5, 10] as const).map((n) => (
+            <button
+              key={n}
+              aria-pressed={n === step}
+              onClick={() => {
+                change(n);
+                setLeft(0);
+                setRight(1);
+              }}
+            >
+              {n} 秒
             </button>
-          </div>
-        ))}
-      </div>
-      <small>
-        按原速统计谱面事件起点。长押尾不计，滑条按组计，触摸长押归入
-        TOUCH。末段不足 1 秒时并入前段。
-      </small>
-    </details>
+          ))}
+        </div>
+        <div className="studyRows">
+          {selected.slice(0, rows.length).map((r, i) => (
+            <div key={i}>
+              <label>
+                区间 {i ? "B" : "A"}
+                <select
+                  value={rows.indexOf(r)}
+                  onChange={(e) => (i ? setRight : setLeft)(+e.target.value)}
+                >
+                  {rows.map((item, j) => (
+                    <option key={j} value={j}>
+                      {item.from}–{+item.to.toFixed(2)}s{" "}
+                      {j === highest ? "峰值" : ""}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <strong>{r.rate.toFixed(2)} 个/秒</strong>
+              <progress max={rows[highest].rate || 1} value={r.rate} />
+              {(["tap", "hold", "slide", "touch"] as const).map((type) => (
+                <span key={type}>
+                  {type.toUpperCase()} <b>{r[type]}</b>
+                </span>
+              ))}
+              <button onClick={() => jump(r.from, r.to)}>
+                循环练习 {i ? "B" : "A"}
+              </button>
+            </div>
+          ))}
+        </div>
+        <small>
+          按原速统计谱面事件起点。长押尾不计，滑条按组计，触摸长押归入
+          TOUCH。末段不足 1 秒时并入前段。
+        </small>
+      </details>
+      <HandNotes chartKey={chartKey} source={source} jump={jump} />
+    </>
   );
 }

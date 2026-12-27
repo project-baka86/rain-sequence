@@ -1,0 +1,82 @@
+.stallPanel {
+  margin: 16px 0;
+  padding: 15px 18px;
+  border: 1px solid var(--rim);
+  border-radius: 21px;
+  box-shadow: var(--shade);
+  background: var(--plate);
+  color: var(--ink);
+}
+.stallPanel summary,
+.stallLine,
+.stallPanel .stallLine button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.stallPanel summary {
+  cursor: pointer;
+  font-size: 16px;
+  font-weight: 720;
+}
+.stallPanel summary::-webkit-details-marker {
+  display: none;
+}
+.stallPanel summary svg:last-child {
+  margin-left: auto;
+}
+.stallPanel[open] summary svg:last-child {
+  transform: rotate(180deg);
+}
+.stallPanel p {
+  color: var(--sub);
+  font-size: 13px;
+  line-height: 1.65;
+  margin: 10px 0;
+}
+.stallPanel h4 {
+  margin: 17px 0 0;
+}
+.stallLine {
+  border-top: 1px solid var(--line);
+  padding: 10px 0;
+}
+.stallPanel .stallLine button {
+  flex: 1;
+  text-align: left;
+  justify-content: flex-start;
+  color: var(--ink);
+}
+.stallLine button > span:last-child {
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+  flex: 1;
+}
+.stallLine b {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 14px;
+}
+.stallLine small {
+  font-weight: 500;
+  color: var(--sub);
+}
+.stallLine strong {
+  font-size: 12px;
+  color: var(--deep);
+}
+.stallLine .cover {
+  flex: none;
+  width: 42px;
+  height: 42px;
+}
+.stallPanel .stallLoad,
+.stallPanel .stallLine a {
+  background: var(--tonal);
+  border-radius: 20px;
+  padding: 8px 12px;
+  color: var(--deep);
+}

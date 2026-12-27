@@ -366,3 +366,11 @@ curl -fsS -H "Authorization: Bearer $MAI_KEY" https://mai.example.com/api/v1/sco
 `shared/planner.ts` 的 axisEvidence 使用雷达图同一组有效样本，只统计所选轴值至少 1 的成绩。按同 Rating 段中位数减去个人达成率升序排列正差值，给出最多三个目标。相同谱面可覆盖多个方向。定数表沿用本站曲库，牌子完成度仅供参考，连击和同步攻略顺序用达成率近似。
 
 本地构建后，将 APP 指向隔离的测试服务，依次运行 node tests/rhythm.mjs、node tests/drills.mjs、node tests/goal.mjs、node tests/studio.mjs。节奏测试使用合成的 20 秒与两分钟以上的谱面，拦截外部资源，可设置 CAPTURE 为截图目录。运行 npm test 覆盖时间窗边界、空拍、长押、定数表和诊断逻辑。
+
+## 22. 训练与双谱对照
+
+- shared/coach.ts 为每日曲单，按日期、换组序号和个人数据选曲。shared/coachTarget.ts 为目标模式。每选一首后重算 B35 和 B15 门槛，优先选择预计收益较高且达成率差距小的候选。若六首仍不足，会再试一轮按最大收益选曲。结果属于启发式估算，不保证全局最优。
+- shared/recap.ts 使用曲目、谱种和难度对齐开练前与当前最佳。勾选不改变成绩。页面上的 Rating 变化包含曲单外的成绩。训练和复盘按账号、档案分开存储，本地及 ADX 按来源区分，改名不丢记录。删除档案时尝试清理当前浏览器的相关训练数据。
+- shared/bottlenecks.ts 使用最近六批、合计最多三万条上传明细。自当前最佳首次出现后，只有在至少两次观察到游玩次数或游玩时间增加且有效游玩时间跨度达到七天时，才提示疑似瓶颈。
+- src/Scope.tsx 的双谱共用同一个媒体时钟和谱面文件，各自按谱面时间线换算拍数。对照加载失败不影响主谱。src/HandNotes.tsx 按时间、事件种类、键位和同刻序号区分标注。手序保存在当前浏览器，未上传。
+- 用 npm run build:preview 生成静态版，将 APP 指向静态站点。依次运行 node tests/coach.mjs、node tests/coachImport.mjs、node tests/duo.mjs、node tests/tempo.mjs 和 node tests/hands.mjs。各测试使用独立浏览器上下文和合成数据。

@@ -1,3 +1,4 @@
+import { tempoLine } from "../shared/tempo";
 import { rhythm } from "../shared/research";
 import {
   parseSimaiChart,
@@ -19,10 +20,25 @@ export function timeline(raw: string, diff: number) {
     events: chart.notes.map((n) => ({
       time: (n.timingMs - offset) / 1000,
       type: n.type,
+      lane: n.position,
     })),
   };
   const density = rhythm(source);
+  const bpmAt = (seconds: number) =>
+    timing.bpmAtBeat(timing.beatFromMs(seconds * 1000 + offset));
+  const tempo = tempoLine(
+    duration,
+    bpmAt(0),
+    [...(chart.bpmEvents || [])]
+      .sort((a, b) => a.timing - b.timing)
+      .map(({ timing: beat, bpm }) => ({
+        time: (timing.msFromBeat(beat) - offset) / 1000,
+        bpm,
+      })),
+  );
   return {
+    bpmAt,
+    tempo,
     chart,
     duration,
     density,

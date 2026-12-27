@@ -1,0 +1,66 @@
+import { chromium } from "playwright-core";
+import assert from "node:assert/strict";
+const browser = await chromium.launch({
+  executablePath: process.env.CHROME_PATH || "/usr/bin/chromium",
+  args: ["--no-sandbox", "--enable-unsafe-swiftshader"],
+});
+try {
+  const p = await browser.newPage({
+    viewport: { width: 320, height: 840 },
+    serviceWorkers: "block",
+  });
+  p.setDefaultTimeout(16000);
+  p.on("pageerror", (e) => {
+    console.error(e);
+    process.exitCode = 1;
+  });
+  const raw =
+    "&inote_5=(120){4}1,2,3,4,(180)5,6,7,8,1,2,3,4,5,6,7,8,1,2,3,4,(120)1,2,3,4,E";
+  await p.route("https://**/*", (r) =>
+    r.request().url().includes("/simai/")
+      ? r.fulfill({
+          headers: { "access-control-allow-origin": "*" },
+          body: raw,
+        })
+      : r.abort(),
+  );
+  await p.goto(
+    (process.env.APP || "http://localhost:3000") +
+      "/#preview?song=1516&kind=dx&diff=5",
+  );
+  const tempo = p.locator(".tempoLabel"),
+    slow = p.locator(".peakMode"),
+    cursor = p.locator(".rhythmBars input"),
+    rate = p.getByLabel("播放速度", { exact: true });
+  await p.locator(".tempoCurve").waitFor();
+  assert.equal(await tempo.innerText(), "BPM 120");
+  await tempo.click();
+  assert.equal(await p.locator(".tempoCurve").count(), 0);
+  await tempo.click();
+  await p.getByRole("button", { name: "前进五秒", exact: true }).click();
+  assert.equal(await tempo.innerText(), "BPM 180");
+  const initial = await cursor.inputValue();
+  await rate.selectOption("1.25");
+  await slow.click();
+  assert.equal(await rate.inputValue(), "0.75");
+  await p.locator(".loopBand").waitFor();
+  assert.equal(await slow.getAttribute("aria-pressed"), "true");
+  await slow.click();
+  assert.equal(await rate.inputValue(), "1.25");
+  assert.equal(await cursor.inputValue(), initial);
+  assert.equal(await p.locator(".loopBand").count(), 0);
+  assert.equal(
+    await p.getByRole("button", { name: "播放", exact: true }).count(),
+    1,
+  );
+  assert(
+    await p.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth + 1,
+    ),
+  );
+  console.log(
+    "320px BPM change, toggle, peak slow loop and restoration passed",
+  );
+} finally {
+  await browser.close();
+}
