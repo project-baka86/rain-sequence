@@ -254,13 +254,24 @@ export function createLibrary(songs: Song[], newVersion: number) {
       object(payload) &&
       (Array.isArray(payload.userMusicDetailList) ||
         Array.isArray(payload.userMusicList));
-    const format = metadata
-      ? "AstroDX cache"
-      : cabinet
-        ? "机台明细 JSON"
-        : object(payload) && Array.isArray(payload.records)
-          ? "水鱼 JSON"
-          : "成绩 JSON";
+    const history =
+      object(payload) &&
+      Array.isArray(payload.items) &&
+      typeof payload.at === "string" &&
+      typeof payload.source === "string" &&
+      !payload.scores &&
+      !payload.records &&
+      !metadata &&
+      !cabinet;
+    const format = history
+      ? "Quartz 上传记录"
+      : metadata
+        ? "AstroDX cache"
+        : cabinet
+          ? "机台明细 JSON"
+          : object(payload) && Array.isArray(payload.records)
+            ? "水鱼 JSON"
+            : "成绩 JSON";
     const rows: Row[] = [];
     if (metadata) {
       for (const entry of Object.values(metadata)) {
@@ -289,7 +300,7 @@ export function createLibrary(songs: Song[], newVersion: number) {
             payload.records ??
             payload.userMusicDetailList ??
             payload.userMusicList ??
-            payload.data)
+            (history ? payload.items : payload.data))
           : null;
       if (!Array.isArray(array))
         throw new InputError("没有找到成绩列表，请查看格式示例。");
@@ -307,7 +318,16 @@ export function createLibrary(songs: Song[], newVersion: number) {
       failures: string[] = [];
     for (const row of rows) {
       try {
-        items.push(readScore(row, !!metadata));
+        const score = readScore(row, !!metadata);
+        // Batch JSON stores a normalized ISO timestamp next to its provenance.
+        if (history && score.time) {
+          const source = row.timeSource;
+          score.timeSource =
+            source === "last" || source === "play" || source === "upload"
+              ? source
+              : undefined;
+        }
+        items.push(score);
       } catch (error) {
         if (!(error instanceof InputError)) throw error;
         if (failures.length < 6)
@@ -328,7 +348,7 @@ export function createLibrary(songs: Song[], newVersion: number) {
       preview: {
         format,
         timeCounts,
-        adx: !!metadata,
+        adx: !!metadata || (history && payload.source === "adx"),
         count: scores.length,
         duplicates: items.length - scores.length,
         skipped: rows.length - items.length,

@@ -65,3 +65,19 @@ test("同分合并优先保留游玩时间，低分日期不能套给高分", ()
     later,
   );
 });
+test("上传记录 JSON 可重新导入，保留原始时间来源，不将批次日期当成游玩时间", () => {
+  const items = [
+    readScore({ ...base, upload_time: date }),
+    readScore({ ...base, id: 834, type: "standard", level_index: 4 }),
+  ];
+  const { scores, preview } = parseScores({ at: date, source: "local", items });
+  assert.equal(preview.format, "Quartz 上传记录");
+  assert.equal(
+    parseScores({ at: date, source: "adx", items }).preview.adx,
+    true,
+  );
+  assert.equal(scores.length, 2);
+  assert.equal(preview.timeCounts?.upload, 1);
+  assert.equal(preview.timeCounts?.missing, 1);
+  assert.equal(preview.timeCounts?.play, 0);
+});

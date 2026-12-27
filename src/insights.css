@@ -6,16 +6,14 @@
 .goalBar,
 .practiceRow,
 .practiceRow button,
-.strengthRow,
-.batchRow {
+.strengthRow {
   display: flex;
   align-items: center;
   gap: 10px;
 }
 .insightTabs,
 .goalBar,
-.strengthRow,
-.batchRow {
+.strengthRow {
   flex-wrap: wrap;
 }
 .insightTabs button,
@@ -43,9 +41,7 @@
 .insightBody p,
 .insightBody small,
 .strengthRow,
-.goalBar,
-.batchRow time,
-.batchRow small {
+.goalBar {
   color: var(--sub);
   font-size: 13px;
   line-height: 1.6;
@@ -55,8 +51,7 @@
   margin: 14px 0;
 }
 .strengthRow,
-.practiceRow,
-.batchRow {
+.practiceRow {
   justify-content: space-between;
   width: 100%;
   border-top: 1px solid var(--line);
@@ -94,8 +89,7 @@
   height: 44px;
   flex: none;
 }
-.practiceRow b,
-.batchRow b {
+.practiceRow b {
   margin-left: auto;
   color: var(--deep);
   font-size: 14px;
@@ -103,30 +97,6 @@
 }
 .practiceRow small {
   display: block;
-}
-.batchRow strong {
-  font-size: 14px;
-  overflow-wrap: anywhere;
-}
-.batchRow small {
-  flex-basis: 100%;
-}
-.batchRow {
-  gap: 5px;
-}
-button.batchRow:hover {
-  background: var(--tonal);
-}
-.batchSearch {
-  background: var(--soft);
-  padding: 12px;
-  border-radius: 12px;
-  color: var(--ink);
-  width: 100%;
-  margin-bottom: 10px;
-}
-.listPage > .textButton {
-  margin-bottom: 12px;
 }
 @media (max-width: 650px) {
   .insightTabs {

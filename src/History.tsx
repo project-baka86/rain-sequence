@@ -1,3 +1,4 @@
+import { stampKind, stampLabels } from "../shared/scoreTime";
 import "./history.css";
 import { useState, useEffect, useRef } from "react";
 import { History as Clock } from "lucide-react";
@@ -25,6 +26,7 @@ function Log({ close }: { close: () => void }) {
     [items, load] = useState<Batch["items"]>(),
     [source, filter] = useState(""),
     [date, day] = useState(""),
+    [change, setChange] = useState(""),
     [q, search] = useState(""),
     [limit, more] = useState(40);
   useEffect(() => {
@@ -66,10 +68,19 @@ function Log({ close }: { close: () => void }) {
       live = false;
     };
   }, [active]);
-  const results = items?.filter(
-    (s) =>
-      s.title.toLowerCase().includes(q.toLowerCase()) || String(s.id) === q,
-  );
+  const term = q.trim().toLowerCase();
+  const results = items?.filter((s) => {
+    const category =
+      s.previous == null
+        ? "new"
+        : s.achievement > s.previous
+          ? "improved"
+          : "other";
+    return (
+      (!change || category === change) &&
+      (s.title.toLowerCase().includes(term) || String(s.id) === term)
+    );
+  });
   return (
     <Modal title="上传记录" onClose={close}>
       {error && <p role="alert">{error}</p>}
@@ -120,6 +131,7 @@ function Log({ close }: { close: () => void }) {
           select={(b) => {
             pick(b);
             load(undefined);
+            setChange("");
             search("");
             more(40);
             fail("");
@@ -152,7 +164,7 @@ function Log({ close }: { close: () => void }) {
                     type: "application/json",
                   }),
                 );
-                a.download = "maiPulse-" + active.id + ".json";
+                a.download = "Quartz-upload-" + active.id + ".json";
                 a.click();
                 setTimeout(() => URL.revokeObjectURL(a.href), 1000);
               }}
@@ -195,9 +207,34 @@ function Log({ close }: { close: () => void }) {
             className="batchSearch"
             aria-label="搜索本批曲名或 ID"
             value={q}
-            onChange={(e) => search(e.target.value)}
+            onChange={(e) => {
+              search(e.target.value);
+              more(40);
+            }}
             placeholder="搜索本批曲名或 ID"
           />
+          {items && (
+            <div className="plus historyFilters">
+              {active.added != null && (
+                <select
+                  aria-label="达成率变化"
+                  value={change}
+                  onChange={(e) => {
+                    setChange(e.target.value);
+                    more(40);
+                  }}
+                >
+                  <option value="">全部成绩</option>
+                  <option value="new">新增谱面</option>
+                  <option value="improved">达成率提升</option>
+                  <option value="other">达成率未提升</option>
+                </select>
+              )}
+              <span className="historyCount" role="status">
+                匹配 {results?.length} / {items.length} 条
+              </span>
+            </div>
+          )}
           {!items && !error && <p role="status">正在读取成绩…</p>}
           {results?.slice(0, limit).map((s) => (
             <div className="batchRow" key={scoreKey(s)}>
@@ -214,11 +251,17 @@ function Log({ close }: { close: () => void }) {
                 {displayCombo(s.fs)}
               </small>
               <small>
-                {active.added !== null &&
-                  (s.previous === undefined
+                {active.added != null &&
+                  (s.previous == null
                     ? "新增 · "
                     : "原最佳 " + s.previous.toFixed(4) + "% · ")}
-                游玩时间 {s.time ? stamp(s.time) : "未提供"}
+                {stampKind(s) === "missing"
+                  ? "未提供时间"
+                  : (stampKind(s) === "unknown"
+                      ? "时间来源未标明"
+                      : stampLabels[stampKind(s)] + "时间") +
+                    " " +
+                    stamp(s.time!)}
               </small>
             </div>
           ))}

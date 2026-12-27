@@ -15,3 +15,53 @@
   line-height: 1.5;
   padding: 6px 0 12px;
 }
+
+.batchRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  width: 100%;
+  border-top: 1px solid var(--line);
+  padding: 12px 0;
+  text-align: left;
+}
+.batchRow time,
+.batchRow small {
+  color: var(--sub);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.batchRow b {
+  margin-left: auto;
+  color: var(--deep);
+  font-size: 14px;
+  white-space: nowrap;
+}
+.batchSearch {
+  font-size: 16px;
+}
+.batchRow strong {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.batchRow small {
+  flex-basis: 100%;
+}
+.batchRow {
+  gap: 5px;
+}
+button.batchRow:hover {
+  background: var(--tonal);
+}
+.batchSearch {
+  background: var(--soft);
+  padding: 12px;
+  border-radius: 12px;
+  color: var(--ink);
+  width: 100%;
+  margin-bottom: 10px;
+}
+.listPage > .textButton {
+  margin-bottom: 12px;
+}
