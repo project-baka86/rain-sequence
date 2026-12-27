@@ -2586,3 +2586,24 @@ body:has(.theater) nav {
 [data-theme="dark"] .logo img.quartzWord {
   color-scheme: dark;
 }
+.listHeader:has(.scoreExport) {
+  flex-wrap: wrap;
+  row-gap: 6px;
+}
+.scoreExport {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.scoreExport button {
+  font-size: 13px;
+  min-height: 32px;
+}
+@media (max-width: 580px) {
+  .scoreExport {
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0;
+  }
+}

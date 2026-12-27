@@ -1,3 +1,4 @@
+import { scoreCsv } from "../shared/scoreCsv";
 import { checkpoint } from "./WorkspaceSync";
 import { Impressions } from "./Impressions";
 import { ChartFacts } from "./LabTools";
@@ -10,6 +11,7 @@ import { flushSync } from "react-dom";
 import { SongLog, Reports } from "./Reports";
 import { useRef, useContext, useState } from "react";
 import {
+  Download,
   History,
   ArrowRight,
   Copy,
@@ -754,7 +756,30 @@ export function Scores({
             go(0);
           }}
         />
-        <span className="muted">共 {fmt(filtered.length)} 条成绩</span>
+        <div className="scoreExport">
+          <span className="muted" aria-live="polite">
+            共 {fmt(filtered.length)} 条成绩
+          </span>
+          <button
+            className="textButton"
+            disabled={!filtered.length}
+            aria-label={`导出全部筛选结果，共 ${filtered.length} 条成绩 CSV`}
+            onClick={() => {
+              const link = document.createElement("a");
+              link.href = URL.createObjectURL(
+                new Blob([scoreCsv(filtered)], {
+                  type: "text/csv;charset=utf-8",
+                }),
+              );
+              link.download = `Quartz-${p.source}-${tab ? "最近游玩" : "成绩"}-${filtered.length}条.csv`;
+              link.click();
+              setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+            }}
+          >
+            <Download size={15} />
+            导出 CSV
+          </button>
+        </div>
       </div>
       {p.notice && <div className="tip">{p.notice}</div>}
       <div className="filters">
