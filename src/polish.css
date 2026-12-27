@@ -2620,3 +2620,19 @@ body:has(.theater) nav {
 .importTimes b {
   color: var(--ink);
 }
+.catalogStatus {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 12px;
+  margin-block: 12px;
+  border-radius: 18px;
+  background: var(--soft);
+  color: var(--ink);
+  font-size: 14px;
+}
+.catalogStatus button {
+  min-height: 40px;
+}

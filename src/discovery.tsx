@@ -116,12 +116,14 @@ export function SearchInput({
 }
 
 export function QuickSearch({
+  catalogStatus,
   catalog,
   profile,
   inspect,
   onClose,
   playing,
 }: {
+  catalogStatus: React.ReactNode;
   playing: boolean;
   catalog: Song[];
   profile: Profile;
@@ -245,12 +247,13 @@ export function QuickSearch({
           </button>
         ))}
       </div>
-      {!results.length && (
-        <div className="empty">
-          <SearchX />
-          没有找到曲目，试试别名或 ID
-        </div>
-      )}
+      {catalogStatus ||
+        (!results.length && (
+          <div className="empty">
+            <SearchX />
+            没有找到曲目，试试别名或 ID
+          </div>
+        ))}
     </Modal>
   );
 }

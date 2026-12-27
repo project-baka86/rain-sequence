@@ -155,6 +155,40 @@ function App() {
   const [baseCatalog, load] = useState<Song[]>([]),
     [canCode, enable] = useState(false),
     [saved, save] = useState(favorites);
+  const [catalogError, setCatalogError] = useState(false);
+  const pendingCatalog = useRef(false);
+  async function fetchCatalog() {
+    if (pendingCatalog.current) return;
+    pendingCatalog.current = true;
+    setCatalogError(false);
+    try {
+      const data = await request<Song[]>("songs");
+      if (
+        !Array.isArray(data) ||
+        !data.length ||
+        data.some(
+          (s) =>
+            !Number.isSafeInteger(s?.id) ||
+            typeof s.title !== "string" ||
+            typeof s.artist !== "string" ||
+            !Array.isArray(s.difficulties?.dx) ||
+            !Array.isArray(s.difficulties?.standard),
+        )
+      )
+        throw Error("曲库数据不完整");
+      load(data);
+    } catch {
+      setCatalogError(true);
+    } finally {
+      pendingCatalog.current = false;
+    }
+  }
+  useEffect(() => {
+    if (!catalogError || standalonePage) return;
+    const retry = () => void fetchCatalog();
+    window.addEventListener("online", retry);
+    return () => window.removeEventListener("online", retry);
+  }, [catalogError, standalonePage]);
   const [aliases, setAliases] = useState(new Map<number, string[]>());
   useEffect(() => {
     if (showcase || standalonePage) return;
@@ -417,9 +451,7 @@ function App() {
     } else if (initial === "adx" || initial === "local")
       lookup("", "", undefined, initial, true).catch(() => demo(true));
     else demo(true);
-    request<Song[]>("songs")
-      .then(load)
-      .catch(() => notify("曲库暂时加载失败，请刷新重试"));
+    void fetchCatalog();
     request<{ friendCode: boolean }>("config")
       .then((r) => enable(r.friendCode))
       .catch(() => {});
@@ -553,6 +585,23 @@ function App() {
         <AuthPage key={page} register={page === 7} />
       </MotionConfig>
     );
+  const needsCatalog = [3, 4, 10].includes(page);
+  const catalogStatus =
+    !catalog.length &&
+    (catalogError ? (
+      <div className="catalogStatus" role="alert">
+        <CircleAlert size={18} />
+        曲库暂时无法加载
+        <button className="textButton" onClick={fetchCatalog}>
+          重试加载曲库
+        </button>
+      </div>
+    ) : (
+      <div className="catalogStatus" role="status">
+        <LoaderCircle size={18} className="spin" />
+        正在加载曲库…
+      </div>
+    ));
   const showSearch = page === 0 || page === 2;
   return (
     <Preferences.Provider value={prefs}>
@@ -727,6 +776,10 @@ function App() {
                 )}
               </div>
             </div>
+            {profile &&
+              (catalogError || needsCatalog) &&
+              modal !== "find" &&
+              catalogStatus}
             {!profile ? (
               error ? (
                 <div className="empty" role="alert">
@@ -760,7 +813,7 @@ function App() {
                   exit={{ opacity: 0, y: -6, transition: { duration: 0.1 } }}
                   transition={{ duration: 0.36, ease: [0.2, 0.85, 0.2, 1] }}
                 >
-                  {page === 10 ? (
+                  {needsCatalog && !catalog.length ? null : page === 10 ? (
                     <Suspense fallback={<p>正在生成训练方案…</p>}>
                       <Coach
                         upload={() => open("upload")}
@@ -837,6 +890,7 @@ function App() {
           </main>
           {profile && modal === "find" && (
             <QuickSearch
+              catalogStatus={catalogStatus}
               playing={page === 4}
               catalog={catalog}
               profile={profile}
