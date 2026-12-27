@@ -1,5 +1,5 @@
 import { usePrefs } from "./preferences";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { ChartNoAxesColumn, RotateCw } from "lucide-react";
 import "./analysis.css";
 import "./pattern-heat.css";
@@ -419,33 +419,48 @@ export function Research({
   jump: (from: number, to: number) => void;
 }) {
   const [step, change] = useState<2 | 5 | 10>(5);
-  const rows = profileSegments(source, step);
+  const rows = useMemo(() => profileSegments(source, step), [source, step]);
   const highest = rows.reduce(
     (best, row, i) => (row.rate > rows[best].rate ? i : best),
     0,
   );
-  const [left, setLeft] = useState(highest),
-    [right, setRight] = useState(highest === 0 ? 1 : 0);
+  // Keep original timestamps, so switching back to a finer grid restores both selections.
+  const [left, setLeft] = useState(rows[highest]?.from ?? 0),
+    [right, setRight] = useState(rows[highest === 0 ? 1 : 0]?.from ?? 0);
   if (!rows.length) return null;
-  const selected = [rows[left] || rows[0], rows[right] || rows.at(-1)!];
+  const at = (time: number) =>
+    rows[Math.min(rows.length - 1, Math.floor(time / step))];
+  const selected = [at(left), at(right)];
+  const delta = selected[0].rate - selected[1].rate;
   return (
     <>
       <details className="breakdown report studyPanel">
         <summary>谱面研究室 · 分段对比</summary>
         <div className="reportTabs">
           {([2, 5, 10] as const).map((n) => (
-            <button
-              key={n}
-              aria-pressed={n === step}
-              onClick={() => {
-                change(n);
-                setLeft(0);
-                setRight(1);
-              }}
-            >
+            <button key={n} aria-pressed={n === step} onClick={() => change(n)}>
               {n} 秒
             </button>
           ))}
+        </div>
+        <div className="studyCompare">
+          <span role="status">
+            {rows.length === 1
+              ? "当前仅有一个区间"
+              : selected[0] === selected[1]
+                ? "A、B 位于同一区间"
+                : Math.abs(delta) < 0.005
+                  ? "A、B 密度相同"
+                  : (delta > 0 ? "A 比 B" : "B 比 A") +
+                    " 每秒多 " +
+                    Math.abs(delta).toFixed(2) +
+                    " 个"}
+          </span>
+          {rows.length > 1 && (
+            <button onClick={() => setLeft(rows[highest].from)}>
+              A 选峰值
+            </button>
+          )}
         </div>
         <div className="studyRows">
           {selected.slice(0, rows.length).map((r, i) => (
@@ -453,11 +468,12 @@ export function Research({
               <label>
                 区间 {i ? "B" : "A"}
                 <select
-                  value={rows.indexOf(r)}
+                  aria-label={i ? "对比区间 B" : "对比区间 A"}
+                  value={r.from}
                   onChange={(e) => (i ? setRight : setLeft)(+e.target.value)}
                 >
                   {rows.map((item, j) => (
-                    <option key={j} value={j}>
+                    <option key={j} value={item.from}>
                       {item.from}–{+item.to.toFixed(2)}s{" "}
                       {j === highest ? "峰值" : ""}
                     </option>

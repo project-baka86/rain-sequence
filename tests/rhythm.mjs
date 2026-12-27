@@ -108,13 +108,31 @@ try {
     );
     await verify();
     if (process.env.CAPTURE)
-      await p
-        .locator(".transport")
-        .screenshot({
-          path: process.env.CAPTURE + "/rhythm-" + width + ".png",
-        });
+      await p.locator(".transport").screenshot({
+        path: process.env.CAPTURE + "/rhythm-" + width + ".png",
+      });
   }
   await p.locator(".studyPanel summary").click();
+  const A = p.getByLabel("对比区间 A"),
+    B = p.getByLabel("对比区间 B");
+  await A.selectOption("15");
+  await B.selectOption("10");
+  await button("2 秒").click();
+  assert.equal(await A.inputValue(), "14");
+  assert.equal(await B.inputValue(), "10");
+  await button("10 秒").click();
+  await p.getByText("A、B 位于同一区间").waitFor();
+  await button("5 秒").click();
+  assert.equal(await A.inputValue(), "15");
+  assert.equal(await B.inputValue(), "10");
+  await button("A 选峰值").click();
+  assert.match(await A.locator("option:checked").innerText(), /峰值/);
+  assert.equal(await B.inputValue(), "10");
+  assert(
+    await p.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth + 1,
+    ),
+  );
   await button("循环练习 A").click();
   await p.locator(".drills button[aria-pressed=true]").waitFor();
   assert.equal(await button("AB 循环").getAttribute("aria-pressed"), "true");
