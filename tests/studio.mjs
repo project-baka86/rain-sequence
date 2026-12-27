@@ -17,38 +17,52 @@ try {
     process.exitCode = 1;
   });
   await page.route("https://assets2.lxns.net/**", (r) => r.abort());
+  let firstReport = true;
   await page.route("https://raincore1115.github.io/**", (r) =>
     r.fulfill({
       headers: { "access-control-allow-origin": "*" },
       body: r.request().url().includes("/simai/")
         ? "&inote_5=(120){4}1,2,3,4,5,6,7,8,E"
         : JSON.stringify({
-            configAnalysis: {
-              totalNotes: 8,
-              patterns: [
-                {
-                  label: "交互",
-                  measure: 1,
-                  beat: 4,
-                  details: "test",
-                  id: "a",
+            configAnalysis: firstReport
+              ? { totalNotes: {} }
+              : {
+                  totalNotes: 8,
+                  difficultyTag: {
+                    estimatedLevel: 13.5,
+                    topFeatures: [
+                      null,
+                      { value: 1 },
+                      { name: "tapRatio", label: "单点", value: 0.25 },
+                    ],
+                  },
+                  evaluationAxes: [null, { label: "速度", score: 75 }],
+                  radarAxes: "bad",
+                  patterns: [
+                    null,
+                    {
+                      label: "交互",
+                      measure: 1,
+                      beat: 4,
+                      details: "test",
+                      id: "a",
+                    },
+                    {
+                      label: "扫键",
+                      measure: 2,
+                      beat: 8,
+                      details: "test",
+                      id: "b",
+                    },
+                    {
+                      label: "交互",
+                      measure: 2,
+                      beat: 9,
+                      details: "test",
+                      id: "c",
+                    },
+                  ],
                 },
-                {
-                  label: "扫键",
-                  measure: 2,
-                  beat: 8,
-                  details: "test",
-                  id: "b",
-                },
-                {
-                  label: "交互",
-                  measure: 2,
-                  beat: 9,
-                  details: "test",
-                  id: "c",
-                },
-              ],
-            },
           }),
     }),
   );
@@ -128,6 +142,14 @@ try {
   assert.equal(buf.readUInt32BE(20), 2370);
   assert.deepEqual(writes, []);
   await page.goto(root + "/#preview?song=1516&kind=dx&diff=5");
+  await page.locator(".reportStatus button").waitFor();
+  firstReport = false;
+  await page.locator(".reportStatus button").click();
+  await click("谱面评价");
+  const report = await page.locator(".reportBody").innerText();
+  assert.match(report, /估算 13.5/);
+  assert.match(report, /25.0%/);
+  assert.doesNotMatch(report, /偏差|NaN|undefined/);
   await click("难点");
   await click("第 2 小节 · 2 处难点");
   assert.equal(await page.locator(".patternRows article").count(), 2);

@@ -3,40 +3,9 @@ import { useMemo, useState } from "react";
 import { ChartNoAxesColumn, RotateCw } from "lucide-react";
 import "./analysis.css";
 import "./pattern-heat.css";
-type Axis = { label: string; score: number };
-type Pattern = {
-  label: string;
-  measure: number;
-  beat: number;
-  details: string;
-  id: string;
-};
-export type Analysis = {
-  totalNotes: number;
-  playableNotes?: number;
-  tapCount?: number;
-  holdCount?: number;
-  slideCount?: number;
-  touchCount?: number;
-  breakCount?: number;
-  exCount?: number;
-  peakMeasure?: number;
-  peakMeasureNotes?: number;
-  minBpm?: number;
-  maxBpm?: number;
-  divisorChanges?: number;
-  bpmChanges?: number;
-  radarAxes?: Axis[];
-  evaluationAxes?: Axis[];
-  patterns?: Pattern[];
-  difficultyTag?: {
-    label: string;
-    estimatedLevel: number;
-    actualLevel: number;
-    deviation: number;
-    topFeatures?: { label: string; value: number; name: string }[];
-  };
-};
+import type { Analysis } from "./raincore";
+type Axis = Analysis["radarAxes"][number];
+type Pattern = Analysis["patterns"][number];
 const pct = (n: number) => Math.max(0, Math.min(n, 100));
 export function Radar({ axes }: { axes: Axis[] }) {
   const point = (i: number, r: number) => {
@@ -272,9 +241,9 @@ export function Report({
     a.breakCount,
   ];
   const tag = a.difficultyTag;
-  const axes = a.radarAxes || [],
-    traits = a.evaluationAxes || [],
-    patterns = a.patterns || [];
+  const axes = a.radarAxes,
+    traits = a.evaluationAxes,
+    patterns = a.patterns;
   const tabs = [
     "物量",
     axes.length >= 3 ? "技巧雷达" : "",
@@ -341,7 +310,7 @@ export function Report({
                   ),
               )}
             </div>
-            {a.peakMeasureNotes != null && (
+            {a.peakMeasure != null && a.peakMeasureNotes != null && (
               <div className="peak">
                 物量峰值 · 第 {a.peakMeasure} 小节{" "}
                 <b>{a.peakMeasureNotes} 个音符</b>
@@ -352,16 +321,23 @@ export function Report({
         {tab === 1 && <Radar axes={axes} />}
         {tab === 2 && (
           <>
-            {tag && Number.isFinite(tag.estimatedLevel) && (
+            {tag && (
               <div className="estimate">
                 <b>
-                  估算 {tag.estimatedLevel.toFixed(1)} · {tag.label}
+                  估算 {tag.estimatedLevel.toFixed(1)}
+                  {tag.label && " · " + tag.label}
                 </b>
-                <span>
-                  分析基准 {tag.actualLevel}　偏差{" "}
-                  {tag.deviation > 0 ? "+" : ""}
-                  {tag.deviation.toFixed(1)}
-                </span>
+                {tag.actualLevel != null && (
+                  <span>
+                    分析基准 {tag.actualLevel}
+                    {tag.deviation != null && (
+                      <>
+                        　偏差 {tag.deviation > 0 ? "+" : ""}
+                        {tag.deviation.toFixed(1)}
+                      </>
+                    )}
+                  </span>
+                )}
               </div>
             )}
             {traits.map((t) => (

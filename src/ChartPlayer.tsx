@@ -75,7 +75,8 @@ export function PlayLink({
 }
 import type { Jump } from "./Scope";
 import type { DensitySource } from "../shared/research";
-import { Research, Report, NoAnalysis, type Analysis } from "./Analysis";
+import { Research, Report, NoAnalysis } from "./Analysis";
+import { readAnalysis, type Analysis } from "./raincore";
 export function Breakdown({
   chart,
   jump,
@@ -95,8 +96,7 @@ export function Breakdown({
     })
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
-        if (!controller.signal.aborted)
-          set(data?.configAnalysis?.totalNotes ? data.configAnalysis : null);
+        if (!controller.signal.aborted) set(readAnalysis(data?.configAnalysis));
       })
       .catch(() => {
         if (!controller.signal.aborted) set(null);
