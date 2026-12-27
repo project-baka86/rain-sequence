@@ -47,7 +47,7 @@ export function Install({ compact = false }: { compact?: boolean }) {
   if (done)
     return compact ? null : (
       <div className="preference">
-        已安装 maiPulse
+        已安装 Quartz
         <CheckCircle2 size={18} />
       </div>
     );
@@ -73,11 +73,11 @@ export function Install({ compact = false }: { compact?: boolean }) {
     <div className="installGuide">
       <img src="/app-192.png" width={52} height={52} alt="" />
       <div>
-        <b>maiPulse</b>
+        <b>Quartz</b>
         <p>
           {apple
             ? "用 Safari 打开此页，点「分享」→「添加到主屏幕」，启用「作为网页 App 打开」，再点「添加」。"
-            : "在 Chrome 或 Edge 的浏览器菜单中选择「安装 maiPulse」或「添加到主屏幕」。若在应用内浏览器中，请先用系统浏览器打开。"}
+            : "在 Chrome 或 Edge 的浏览器菜单中选择「安装 Quartz」或「添加到主屏幕」。若在应用内浏览器中，请先用系统浏览器打开。"}
         </p>
         <small>
           {location.hostname.endsWith(".workers.dev")

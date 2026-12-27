@@ -150,7 +150,10 @@ function CacheInfo() {
           </p>
         </details>
       </div>
-      <p>maiPulse 2.0 Preview · {showcase ? "静态预览" : "完整服务"}</p>
+      <p>
+        Quartz {import.meta.env.VITE_APP_VERSION} ·{" "}
+        {showcase ? "静态预览" : "完整服务"}
+      </p>
     </>
   );
 }

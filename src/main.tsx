@@ -807,7 +807,7 @@ function App() {
               </AnimatePresence>
             )}
             <footer>
-              maiPulse <span>·</span> 舞萌 DX 查分器
+              Quartz <span>·</span> 舞萌 DX 查分器
               {showcase && (
                 <>
                   <span>·</span>本机预览

@@ -1,3 +1,7 @@
+import { readFileSync } from "node:fs";
+const { version } = JSON.parse(
+  readFileSync(new URL("../package.json", import.meta.url)),
+);
 import { chromium } from "playwright-core";
 import assert from "node:assert/strict";
 const browser = await chromium.launch({
@@ -21,6 +25,17 @@ try {
     ),
   );
   assert(list.includes("/manifest.webmanifest"));
+  assert.equal(
+    await p.locator("meta[name=application-version]").getAttribute("content"),
+    version,
+  );
+  assert.equal(
+    await p.evaluate(
+      async () =>
+        (await (await fetch("/manifest.webmanifest")).json()).short_name,
+    ),
+    "Quartz",
+  );
   assert(
     !list.some(
       (s) =>
@@ -32,6 +47,9 @@ try {
   await p.getByRole("button", { name: "缓存与应用", exact: true }).click();
   const btn = p.getByRole("button", { name: "安装应用" }).last();
   await btn.waitFor();
+  await p
+    .getByText("Quartz " + version, { exact: false })
+    .waitFor({ state: "attached", timeout: 5000 });
   await p.evaluate(() =>
     window.dispatchEvent(
       Object.assign(new Event("beforeinstallprompt"), {

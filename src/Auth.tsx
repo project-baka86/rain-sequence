@@ -122,7 +122,7 @@ export function AuthPage({ register }: { register: boolean }) {
           <p>
             {showcase
               ? "静态预览仅展示界面。登录和注册需要完整服务。"
-              : "使用 maiPulse 账号，在不同设备访问本地和 AstroDX 档案。"}
+              : "使用 Quartz 账号，在不同设备访问本地和 AstroDX 档案。"}
           </p>
           <div className="authTabs">
             {["登录", "注册"].map((text, i) => (
