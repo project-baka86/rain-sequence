@@ -61,6 +61,10 @@ export type Profile = {
   notice?: string;
 };
 export type Preview = {
+  timeCounts?: Record<
+    "play" | "last" | "upload" | "unknown" | "missing",
+    number
+  >;
   count: number;
   duplicates?: number;
   skipped: number;

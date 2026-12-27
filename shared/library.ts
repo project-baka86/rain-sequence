@@ -1,3 +1,4 @@
+import { readStamp, preferredStamp, stampKind } from "./scoreTime.ts";
 import { rating, normalize, scoreKey, byRating, timeOf } from "./model.ts";
 import type { Score, Song, ChartType, Profile, Preview } from "./model.ts";
 
@@ -79,6 +80,8 @@ export function createLibrary(songs: Song[], newVersion: number) {
         order.indexOf(a) > order.indexOf(b) ? a : b;
       unique.set(key, {
         ...best,
+        // Keep the timestamp attached to the winning achievement, even on reimport.
+        ...(prev.achievement === s.achievement ? preferredStamp(prev, s) : {}),
         // Cumulative counters can recur across uploads. Never add snapshots.
         playCount:
           s.playCount == null
@@ -226,13 +229,6 @@ export function createLibrary(songs: Song[], newVersion: number) {
     const dx = num(row.dx_score ?? row.dxScore ?? row.dx ?? 0);
     if (!Number.isInteger(dx) || dx < 0 || dx > 99999)
       throw new InputError("DX 分数无效");
-    const time = String(
-      row.play_time ??
-        row.time ??
-        row.last_played_time ??
-        row.upload_time ??
-        "",
-    );
     const count = num(row.play_count ?? row.playCount ?? row.pc);
     const ra = num(row.ra ?? row.dx_rating),
       ds = num(row.ds);
@@ -241,16 +237,7 @@ export function createLibrary(songs: Song[], newVersion: number) {
       playCount: Number.isSafeInteger(count) && count >= 0 ? count : undefined,
       fc: adx ? adxCombo(row) : award(row.fc, ["fc", "fcp", "ap", "app"]),
       fs: award(row.fs, ["sync", "fs", "fsp", "fsd", "fsdp"]),
-      timeSource: !Number.isFinite(Date.parse(time))
-        ? undefined
-        : (row.play_time ?? row.time) != null
-          ? "play"
-          : row.last_played_time != null
-            ? "last"
-            : "upload",
-      time: Number.isFinite(Date.parse(time))
-        ? new Date(time).toISOString()
-        : undefined,
+      ...readStamp(row),
       ra: remote && Number.isFinite(ra) ? ra : undefined,
       ds: remote && Number.isFinite(ds) ? ds : undefined,
     });
@@ -335,9 +322,12 @@ export function createLibrary(songs: Song[], newVersion: number) {
     }
     if (!items.length) throw new InputError("没有可导入的成绩。" + failures[0]);
     const scores = bestScores(items);
+    const timeCounts = { play: 0, last: 0, upload: 0, unknown: 0, missing: 0 };
+    for (const score of scores) timeCounts[stampKind(score)]++;
     return {
       preview: {
         format,
+        timeCounts,
         adx: !!metadata,
         count: scores.length,
         duplicates: items.length - scores.length,

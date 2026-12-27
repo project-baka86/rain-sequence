@@ -21,6 +21,7 @@ npm start
 - 落雪个人成绩使用个人 API 密钥。按 [LXNS 文档](https://maimai.lxns.net/docs/api/maimai) 调用个人玩家与成绩接口。部署时设置环境变量 `LXNS_DEVELOPER_TOKEN` 并重启，可开启好友码、上游 Best 50、最近游玩和趋势查询。可见范围受玩家授权控制。
 - 水鱼支持用户名或 QQ 查询 Best 50，也支持用成绩导入 Token 读取或上传个人成绩。可选环境变量 `DF_DEVELOPER_TOKEN`。上游服务可能限制第三方访问，线上写入请先核对目标账户。两个服务的个人凭据仅在本次请求中转发。请使用可信的 HTTPS 部署。
 - 选择「上传成绩」，选定目标后拖入文件，核对匹配结果后再确认。支持落雪 scores、水鱼 records 或 JSON 数组。参见 [格式示例](public/example.json)。只提交本人真实街机成绩到对应查分器，勿提交示例数据。
+- 核对成绩时可查看同谱去重后的时间来源分布。依次读取有效的 `play_time`、`time`、`last_played_time`、`upload_time`，支持带时区的 ISO 日期和 10 位秒、13 位毫秒时间戳。同谱同达成率时优先保留游玩时间，其次是最后游玩、上传时间，同类取最新。较低达成率的日期不会覆盖最佳成绩。
 - AstroDX 单独存档。Android 通常位于 Android/data/com.Reflektone.AstroDX/files/cache，iOS 位于「文件 → 我的 iPhone → AstroDX」。支持未加密 JSON、raw Deflate、zlib 和 gzip，不支持加密 cache。参见 [ADX 示例](public/adx-example.json)。双谱曲目可用 [DX]、[ST] 或 [SD] 标记。无法识别的曲目会在预览中提示。每次最多 8 MB，解压上限 32 MB。
 - 本地和 ADX 档案放在服务端 data/profiles.sqlite，可用 MAI_DATA_DIR 自定义。已登录时按账号隔离，游客模式按浏览器 Cookie 隔离。在设置中可导出或删除当前档案。清理 Cookie 前请备份。首页默认显示独立的虚构示例数据。真实查询缺少历史数据时图表显示空状态。
 - 第三方接口已做模拟测试，未使用真人账户测试写入。首次部署应先用自己的账户验证授权和同步结果。

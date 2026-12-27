@@ -2607,3 +2607,16 @@ body:has(.theater) nav {
     gap: 0;
   }
 }
+.importTimes {
+  display: grid;
+  gap: 5px;
+  padding: 12px 14px;
+  background: var(--soft);
+  border-radius: 14px;
+  color: var(--sub);
+  font-size: 13px;
+  line-height: 1.55;
+}
+.importTimes b {
+  color: var(--ink);
+}

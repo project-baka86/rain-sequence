@@ -1,3 +1,4 @@
+import { stampLabels } from "../shared/scoreTime";
 import { coachStorageKey } from "./PracticeRoute";
 import { stamp } from "../shared/uploads";
 import { Access, useLinks, Connections } from "./access";
@@ -273,6 +274,24 @@ export function Upload({
               重选
             </button>
           </div>
+          {preview.timeCounts && (
+            <div className="importTimes" role="status">
+              <b>文件中的时间来源</b>
+              <span>
+                {(Object.keys(stampLabels) as (keyof typeof stampLabels)[])
+                  .filter((key) => preview.timeCounts![key] > 0)
+                  .map(
+                    (key) =>
+                      stampLabels[key] + " " + preview.timeCounts![key] + " 张",
+                  )
+                  .join(" · ")}
+              </span>
+              {(preview.timeCounts.upload > 0 ||
+                preview.timeCounts.missing > 0) && (
+                <small>仅有上传时间或缺少时间的谱面不计入游玩时段统计。</small>
+              )}
+            </div>
+          )}
           {preview.count > preview.items.length && (
             <small>预览前 {preview.items.length} 条成绩</small>
           )}

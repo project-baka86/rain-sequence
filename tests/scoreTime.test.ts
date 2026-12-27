@@ -20,3 +20,48 @@ test("本地日期含首尾整天，上传不计入游玩", () => {
   assert(matchesStamp({ time: "invalid" }, "missing", "", ""));
   assert.equal(stampKind({ time: "2026-03-09" }), "unknown");
 });
+import { parseScores, readScore } from "../server/charts.ts";
+const base = { id: 1516, type: "dx", level_index: 3, achievements: 100 };
+const date = "2025-01-02T00:00:00.000Z";
+test("时间字段逐项校验，跳过空值、错误日期和零占位", () => {
+  const row = readScore({
+    ...base,
+    play_time: " ",
+    time: "0",
+    last_played_time: "oops",
+    upload_time: date,
+  });
+  assert.equal(row.time, date);
+  assert.equal(row.timeSource, "upload");
+  assert.equal(readScore({ ...base, time: 0 }).time, undefined);
+  for (const time of [Date.parse(date), String(Date.parse(date) / 1000)])
+    assert.equal(readScore({ ...base, time }).time, date);
+});
+test("同分合并优先保留游玩时间，低分日期不能套给高分", () => {
+  const later = "2025-02-03T00:00:00.000Z";
+  const rows = [
+    { ...base, play_time: date },
+    { ...base, upload_time: later },
+    base,
+    { ...base, achievements: 99, time: later },
+  ];
+  for (const input of [rows, [...rows].reverse()]) {
+    const { scores, preview } = parseScores(input);
+    assert.equal(scores[0].time, date);
+    assert.equal(scores[0].timeSource, "play");
+    assert.equal(preview.timeCounts?.play, 1);
+    assert.equal(preview.duplicates, 3);
+  }
+  assert.equal(
+    parseScores([base, { ...base, achievements: 99, time: later }]).scores[0]
+      .time,
+    undefined,
+  );
+  assert.equal(
+    parseScores([
+      { ...base, time: later },
+      { ...base, time: date },
+    ]).scores[0].time,
+    later,
+  );
+});
