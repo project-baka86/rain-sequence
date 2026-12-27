@@ -33,7 +33,13 @@ try {
   );
   const go = (path) => p.goto(root + "/#" + path);
   const button = (name) => p.getByRole("button", { name, exact: true }).first();
+  // Hold the first response until the player aborts it, then serve the fixture on retry.
+  await p.route("**/simai/*.txt", () => {}, { times: 1 });
   await go("preview?song=1516&kind=dx&diff=5");
+  await p
+    .getByText("谱面加载超时", { exact: false })
+    .waitFor({ timeout: 25000 });
+  await p.locator(".stageEmpty button").click();
   const bar = p.locator(".rhythmBars"),
     slider = bar.locator("input"),
     active = bar.locator("i[aria-current=true]");

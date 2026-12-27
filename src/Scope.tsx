@@ -149,11 +149,16 @@ export default function Scope({
     [attempt, retry] = useState(0);
   useEffect(() => {
     const c = new AbortController();
+    const timeout = AbortSignal.timeout(15000);
     fetch(
       "https://raincore1115.github.io/Maimai-Chart-Preview/data/simai/" +
         file +
         ".txt",
-      { signal: c.signal, referrerPolicy: "no-referrer", cache: "force-cache" },
+      {
+        signal: AbortSignal.any([c.signal, timeout]),
+        referrerPolicy: "no-referrer",
+        cache: attempt ? "reload" : "force-cache",
+      },
     )
       .then((r) => {
         if (!r.ok) throw Error();
@@ -166,13 +171,18 @@ export default function Scope({
         onResearch(track.source);
       })
       .catch(() => {
-        if (!c.signal.aborted) fail("暂时无法读取这张谱面");
+        if (!c.signal.aborted)
+          fail(
+            timeout.aborted
+              ? "谱面加载超时，请检查网络后重试"
+              : "暂时无法读取这张谱面",
+          );
       });
     return () => c.abort();
   }, [file, diff, attempt]);
   if (!loaded)
     return (
-      <div className="empty stageEmpty">
+      <div className="empty stageEmpty" role="status">
         {error ? (
           <>
             {error}
