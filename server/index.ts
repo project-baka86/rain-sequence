@@ -177,6 +177,9 @@ app.get("/api/track/:id/:type/:index", limit, (req, res) =>
       Number(req.params.id),
       String(req.params.type),
       Number(req.params.index),
+      req.query.source == null
+        ? undefined
+        : checkSource(String(req.query.source)),
     ),
   ),
 );

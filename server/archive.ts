@@ -147,12 +147,30 @@ export function openArchive(path: string) {
           source,
         );
       }),
-    track: (owner: string, id: number, type: string, index: number) =>
+    track: (
+      owner: string,
+      id: number,
+      type: string,
+      index: number,
+      source?: Batch["source"],
+    ) =>
       db
         .prepare(
-          `SELECT u.source,u.at,json_extract(j.value,'$.time') AS time,json_extract(j.value,'$.achievement') AS achievement FROM (SELECT source,at,items,id FROM uploads WHERE owner=? ORDER BY id DESC LIMIT 100) u,json_each(u.items) j WHERE json_extract(j.value,'$.id')=? AND json_extract(j.value,'$.type')=? AND json_extract(j.value,'$.index')=? ORDER BY u.id DESC`,
+          `
+        WITH recent AS (
+          SELECT source,at,items,id FROM uploads
+          WHERE owner=? ${source ? "AND source=?" : ""}
+          ORDER BY id DESC LIMIT 100
         )
-        .all(owner, id, type, index),
+        SELECT u.source,u.at,json_extract(j.value,'$.time') AS time,
+               json_extract(j.value,'$.timeSource') AS timeSource,
+               json_extract(j.value,'$.achievement') AS achievement
+        FROM recent u,json_each(u.items) j
+        WHERE json_extract(j.value,'$.id')=? AND json_extract(j.value,'$.type')=?
+          AND json_extract(j.value,'$.index')=? ORDER BY u.id DESC
+      `,
+        )
+        .all(owner, ...(source ? [source] : []), id, type, index),
     dropBatch: (owner: string, id: number) =>
       db.prepare("DELETE FROM uploads WHERE owner=? AND id=?").run(owner, id),
     purge: (owner: string) =>

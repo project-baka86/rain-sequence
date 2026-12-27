@@ -1,9 +1,13 @@
-import { stampKind, stampLabels } from "../shared/scoreTime";
 import "./history.css";
 import { useState, useEffect, useRef } from "react";
 import { History as Clock } from "lucide-react";
 import { sources, difficulties, displayCombo, scoreKey } from "../shared/model";
-import { stamp, type Summary, type Batch } from "../shared/uploads";
+import {
+  scoreTimestamp,
+  stamp,
+  type Summary,
+  type Batch,
+} from "../shared/uploads";
 import { Modal, request, showcase } from "./ui";
 export function UploadLog() {
   const [open, show] = useState(false);
@@ -255,13 +259,7 @@ function Log({ close }: { close: () => void }) {
                   (s.previous == null
                     ? "新增 · "
                     : "原最佳 " + s.previous.toFixed(4) + "% · ")}
-                {stampKind(s) === "missing"
-                  ? "未提供时间"
-                  : (stampKind(s) === "unknown"
-                      ? "时间来源未标明"
-                      : stampLabels[stampKind(s)] + "时间") +
-                    " " +
-                    stamp(s.time!)}
+                {scoreTimestamp(s)}
               </small>
             </div>
           ))}

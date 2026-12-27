@@ -1,3 +1,4 @@
+import { sample } from "../server/demo.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { openArchive } from "../server/archive.ts";
@@ -50,4 +51,27 @@ test("上传按来源和本地日筛选所有批次再分页，并保持游标�
     /时间范围/,
   );
   assert.throws(() => store.historyPage("a", -1), /游标/);
+});
+
+test("单谱历史先按来源分批，保留时间来源并隔离档案", () => {
+  const db = openArchive(":memory:");
+  try {
+    const score = {
+      ...sample().scores[0],
+      timeSource: "upload" as const,
+      time: "2025-01-01T00:00:00.000Z",
+    };
+    db.record("one", batch("adx", [score]));
+    for (let i = 0; i < 101; i++) db.record("one", batch("local", [score]));
+    const args = [score.id, score.type, score.index] as const;
+    assert.equal(db.track("one", ...args).length, 100);
+    assert.equal(db.track("one", ...args, "local").length, 100);
+    const result = db.track("one", ...args, "adx");
+    assert.equal(result.length, 1);
+    assert.equal(result[0].timeSource, "upload");
+    assert.equal(result[0].time, score.time);
+    assert.equal(db.track("two", ...args, "adx").length, 0);
+  } finally {
+    db.close();
+  }
 });

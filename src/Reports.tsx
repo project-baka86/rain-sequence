@@ -2,7 +2,7 @@ import { period } from "../shared/lab";
 import { useState, useEffect } from "react";
 import { Modal, request, showcase } from "./ui";
 import { scoreKey, sources, type Profile, type Score } from "../shared/model";
-import { stamp } from "../shared/uploads";
+import { scoreTimestamp, stamp } from "../shared/uploads";
 
 import { suggestions } from "../shared/insights";
 import type { Song } from "../shared/model";
@@ -45,6 +45,7 @@ type Point = {
   at: string;
   achievement: number;
   time?: string;
+  timeSource?: Score["timeSource"];
 };
 export function SongLog({
   chart,
@@ -55,24 +56,39 @@ export function SongLog({
     [error, fail] = useState(""),
     [filter, pick] = useState("");
   const key = scoreKey(chart);
-  async function get() {
-    try {
-      set(
-        showcase
+  const [opened, activate] = useState(false);
+  const [attempt, retry] = useState(0);
+  useEffect(() => {
+    if (!opened) return;
+    let live = true;
+    async function get() {
+      try {
+        const data = showcase
           ? (await import("./preview"))
               .uploads()
+              .filter((b) => !filter || b.source === filter)
+              .slice(0, 100)
               .flatMap((b) =>
                 b.items
                   .filter((s) => scoreKey(s) === key)
                   .map((s) => ({ ...s, at: b.at, source: b.source })),
               )
-          : await request<Point[]>("track/" + key),
-      );
-    } catch (e) {
-      fail((e as Error).message);
+          : await request<Point[]>(
+              "track/" +
+                key +
+                (filter ? "?source=" + encodeURIComponent(filter) : ""),
+            );
+        if (live) set(filter ? data.filter((r) => r.source === filter) : data);
+      } catch (e) {
+        if (live) fail((e as Error).message);
+      }
     }
-  }
-  const records = (rows || []).filter((r) => !filter || r.source === filter);
+    void get();
+    return () => {
+      live = false;
+    };
+  }, [key, filter, opened, attempt]);
+  const records = rows ?? [];
   const values = records.map((x) => x.achievement),
     max = Math.max(...values),
     min = Math.min(...values);
@@ -80,7 +96,7 @@ export function SongLog({
     <div className="plus">
       <details
         onToggle={(e) => {
-          if (e.currentTarget.open && !rows) get();
+          if (e.currentTarget.open) activate(true);
         }}
       >
         <summary>单曲历史与跨服对比</summary>
@@ -96,7 +112,11 @@ export function SongLog({
         <select
           value={filter}
           aria-label="历史来源"
-          onChange={(e) => pick(e.target.value)}
+          onChange={(e) => {
+            set(undefined);
+            fail("");
+            pick(e.target.value);
+          }}
         >
           <option value="">全部上传来源</option>
           {Object.entries(sources).map(([k, v]) => (
@@ -108,7 +128,8 @@ export function SongLog({
         {records.length ? (
           <>
             <p>
-              最近 100 批中的最佳 {max.toFixed(4)}% · 共 {records.length} 次
+              {filter ? "该来源" : "全部来源"}最近 100 批中的最佳{" "}
+              {max.toFixed(4)}% · 共 {records.length} 次
             </p>
             {values.length > 1 && (
               <svg viewBox="0 0 310 84" aria-label="上传达成率趋势">
@@ -132,13 +153,26 @@ export function SongLog({
             {records.map((r, i) => (
               <p key={i}>
                 {sources[r.source]} · {r.achievement.toFixed(4)}%<br />
-                上传 {stamp(r.at)}
-                {r.time && " · 游玩 " + stamp(r.time)}
+                本站上传 {stamp(r.at)}
+                {r.time && " · " + scoreTimestamp(r)}
               </p>
             ))}
           </>
+        ) : error ? (
+          <div role="alert">
+            {error}
+            <button
+              className="textButton"
+              onClick={() => {
+                fail("");
+                retry((v) => v + 1);
+              }}
+            >
+              重试
+            </button>
+          </div>
         ) : (
-          <p>{error || (rows ? "暂无对应上传记录" : "读取中…")}</p>
+          <p role="status">{rows ? "最近 100 批中暂无对应记录" : "读取中…"}</p>
         )}
       </details>
     </div>
