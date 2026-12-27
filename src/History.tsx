@@ -23,6 +23,7 @@ export function UploadLog() {
 }
 function Log({ close }: { close: () => void }) {
   const [usage, stats] = useState(""),
+    [attempt, retry] = useState(0),
     [revision, refresh] = useState(0),
     [deleting, remove] = useState(false),
     [error, fail] = useState(""),
@@ -62,7 +63,19 @@ function Log({ close }: { close: () => void }) {
         const result = showcase
           ? (b as Summary & Batch).items
           : await request<Batch["items"]>("uploads/" + b.id);
-        if (live) load(result);
+        if (!live) return;
+        if (
+          !Array.isArray(result) ||
+          result.length !== b.count ||
+          result.some(
+            (row) =>
+              typeof row?.title !== "string" ||
+              !Number.isFinite(row.achievement) ||
+              (row.previous != null && !Number.isFinite(row.previous)),
+          )
+        )
+          throw Error("批次明细不完整，请重新读取。");
+        load(result);
       } catch (e) {
         if (live) fail((e as Error).message);
       }
@@ -71,7 +84,7 @@ function Log({ close }: { close: () => void }) {
     return () => {
       live = false;
     };
-  }, [active]);
+  }, [active, attempt]);
   const term = q.trim().toLowerCase();
   const results = items?.filter((s) => {
     const category =
@@ -177,7 +190,7 @@ function Log({ close }: { close: () => void }) {
             </button>
             <button
               className="danger"
-              disabled={deleting}
+              disabled={!items || deleting}
               onClick={async () => {
                 if (!confirm("仅删除这批上传记录，保留档案最佳成绩？")) return;
                 remove(true);
@@ -239,7 +252,20 @@ function Log({ close }: { close: () => void }) {
               </span>
             </div>
           )}
-          {!items && !error && <p role="status">正在读取成绩…</p>}
+          {!items &&
+            (error ? (
+              <button
+                className="textButton"
+                onClick={() => {
+                  fail("");
+                  retry((n) => n + 1);
+                }}
+              >
+                重新读取明细
+              </button>
+            ) : (
+              <p role="status">正在读取成绩…</p>
+            ))}
           {results?.slice(0, limit).map((s) => (
             <div className="batchRow" key={scoreKey(s)}>
               <strong>

@@ -45,13 +45,33 @@ try {
       },
     }),
   );
-  await p.route("**/api/uploads/7", (r) => r.fulfill({ json: items }));
+  let attempts = 0;
+  await p.route("**/api/uploads/7", (r) => {
+    assert.equal(r.request().method(), "GET");
+    attempts++;
+    if (attempts === 1)
+      return r.fulfill({ status: 503, json: { error: "服务忙" } });
+    return r.fulfill({ json: attempts === 2 ? items.slice(0, 1) : items });
+  });
   await p.goto((process.env.APP || "http://localhost:3000") + "/#scores");
   const click = (name) => p.getByRole("button", { name, exact: true }).click();
   await click("上传记录");
   await p.locator("button.batchRow").first().click();
   const rows = p.locator("dialog div.batchRow");
+  await p.getByText("服务忙").waitFor();
+  const search = p.getByLabel("搜索本批曲名或 ID");
+  await search.fill("1516");
+  await click("重新读取明细");
+  await p.getByText("批次明细不完整，请重新读取。").waitFor();
+  for (const name of ["导出 JSON", "删除记录"]) {
+    assert.ok(await p.getByRole("button", { name, exact: true }).isDisabled());
+  }
+  await click("重新读取明细");
   await rows.first().waitFor();
+  assert.equal(attempts, 3);
+  assert.equal(await search.inputValue(), "1516");
+  assert.equal(await rows.count(), 1);
+  await search.fill("");
   assert.match(await rows.first().innerText(), /上传时间/);
   assert.match(await rows.last().innerText(), /最后游玩时间/);
   assert(
@@ -80,13 +100,11 @@ try {
   await p.keyboard.press("Escape");
   await click("上传成绩");
   await click("本地档案");
-  await p
-    .locator("dialog input[type=file]")
-    .setInputFiles({
-      name: file.suggestedFilename(),
-      mimeType: "application/json",
-      buffer,
-    });
+  await p.locator("dialog input[type=file]").setInputFiles({
+    name: file.suggestedFilename(),
+    mimeType: "application/json",
+    buffer,
+  });
   await p.locator(".importTimes").waitFor();
   assert.match(
     await p.locator(".importTimes").innerText(),
