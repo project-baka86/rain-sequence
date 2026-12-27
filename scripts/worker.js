@@ -25,12 +25,7 @@ self.addEventListener("fetch", (e) => {
     u = new URL(r.url);
   if (r.method !== "GET" || u.origin !== location.origin) return;
   const path = u.pathname;
-  if (
-    !files.includes(path) &&
-    !/^\/assets\/[0-9]+-[\w-]+\.webp$/.test(path) &&
-    !/^\/(ratings|jackets)\/[\w.-]+\.(png|webp)$/.test(path)
-  )
-    return;
+  if (!files.includes(path) && !artworkPath.test(path)) return;
   if (u.search && path !== "/") return;
   e.respondWith(
     (async () => {

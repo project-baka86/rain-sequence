@@ -1,3 +1,4 @@
+import { artworkPath } from "../shared/artCache.ts";
 import { readdirSync, writeFileSync, readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 const preview = process.argv.includes("--preview");
@@ -31,7 +32,9 @@ const hash = createHash("sha256");
 for (const uri of urls)
   if (!uri.startsWith("/api/") || preview)
     hash.update(readFileSync(dir + (uri === "/" ? "/index.html" : uri)));
-const body = readFileSync("scripts/worker.js", "utf8");
+const body =
+  `const artworkPath=${artworkPath};\n` +
+  readFileSync("scripts/worker.js", "utf8");
 const cache = "maipulse-" + hash.update(body).digest("hex").slice(0, 16);
 writeFileSync(
   dir + "/sw.js",

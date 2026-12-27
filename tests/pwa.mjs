@@ -43,8 +43,28 @@ try {
         !/^\/api\/(songs|config|demo)(\.json)?$/.test(s),
     ),
   );
+  const badge = list.find((path) => path.startsWith("/assets/UI_TTR_Rank_"));
+  assert(badge);
+  const backup = "/assets/123-test_image.webp";
+  await p.evaluate(async (path) => {
+    const cache = await caches.open((await caches.keys())[0]);
+    await cache.put(path, new Response(new Uint8Array(1024)));
+  }, backup);
   await p.getByLabel("偏好设置").click();
   await p.getByRole("button", { name: "缓存与应用", exact: true }).click();
+  const clear = p.getByRole("button", { name: "清除图片缓存" });
+  await clear.click({ timeout: 6000 });
+  await p
+    .getByText("0 张 · 0.00 MB", { exact: true })
+    .waitFor({ timeout: 6000 });
+  assert.deepEqual(
+    await p.evaluate(
+      async (paths) =>
+        Promise.all(paths.map(async (path) => !!(await caches.match(path)))),
+      [backup, badge, "/"],
+    ),
+    [false, true, true],
+  );
   const btn = p.getByRole("button", { name: "安装应用" }).last();
   await btn.waitFor();
   await p

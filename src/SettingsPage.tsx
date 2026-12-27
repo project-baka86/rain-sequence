@@ -1,3 +1,4 @@
+import { artworkPath } from "../shared/artCache";
 import { WorkspaceSync } from "./WorkspaceSync";
 import { UploadLog } from "./History";
 import { AccountPanel } from "./Auth";
@@ -86,19 +87,32 @@ function CacheInfo() {
         k.startsWith("maipulse-"),
       )) {
         const cache = await caches.open(key);
-        for (const r of await cache.keys()) {
+        const images = (await cache.keys()).filter((r) => {
           const url = new URL(r.url);
-          if (
-            url.origin !== location.origin ||
-            !/^\/(jackets|ratings)\//.test(url.pathname)
-          )
-            continue;
-          if (remove && (await cache.delete(r))) continue;
-          const response = await cache.match(r);
-          if (response) {
-            bytes += (await response.blob()).size;
-            n++;
-          }
+          return (
+            url.origin === location.origin &&
+            !url.search &&
+            artworkPath.test(url.pathname)
+          );
+        });
+        // Keep memory bounded when the library has thousands of cached jackets.
+        for (let i = 0; i < images.length; i += 8) {
+          const sizes = await Promise.all(
+            images.slice(i, i + 8).map(async (r) => {
+              if (remove && (await cache.delete(r))) return null;
+              const response = await cache.match(r);
+              if (!response) return null;
+              const length = Number(response.headers.get("content-length"));
+              return length > 0 && !response.headers.has("content-encoding")
+                ? length
+                : (await response.blob()).size;
+            }),
+          );
+          for (const size of sizes)
+            if (size !== null) {
+              bytes += size;
+              n++;
+            }
         }
       }
       total(n);
@@ -126,7 +140,7 @@ function CacheInfo() {
         <Trash2 size={17} />
       </button>
       <p>
-        只清理已下载的曲绘和徽章。离线启动文件、成绩档案、收藏和账号连接都会保留。
+        只清理按需下载的曲绘和徽章。内置评级图标、离线启动文件、成绩档案、收藏和账号连接都会保留。
       </p>
       <Install />
       <div className="plus">
