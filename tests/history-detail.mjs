@@ -27,15 +27,17 @@ try {
     timeSource: "upload",
   };
   const items = [
-    { ...base, previous: 99 },
     {
       ...base,
       type: "standard",
       index: 4,
       id: 834,
       title: "Test",
+      ra: 320,
+      achievement: 100.5,
       timeSource: "last",
     },
+    { ...base, previous: 99 },
   ];
   await p.route("**/api/uploads?*", (r) =>
     r.fulfill({
@@ -72,8 +74,8 @@ try {
   assert.equal(await search.inputValue(), "1516");
   assert.equal(await rows.count(), 1);
   await search.fill("");
-  assert.match(await rows.first().innerText(), /上传时间/);
-  assert.match(await rows.last().innerText(), /最后游玩时间/);
+  assert.match(await rows.last().innerText(), /上传时间/);
+  assert.match(await rows.first().innerText(), /最后游玩时间/);
   assert(
     await rows
       .first()
@@ -83,6 +85,13 @@ try {
           el.closest("dialog").scrollWidth <= el.closest("dialog").clientWidth,
       ),
   );
+  const order = p.getByLabel("批次排序");
+  for (const value of ["ra", "achievement"]) {
+    await order.selectOption(value);
+    assert.match(await rows.first().innerText(), /Test/);
+  }
+  await order.selectOption("gain");
+  assert.match(await rows.first().innerText(), /[+]1[.]0000%.*Aegleseeker/);
   const filter = p.getByLabel("达成率变化");
   await filter.selectOption("other");
   await p.getByText("无匹配成绩").waitFor();
@@ -96,7 +105,7 @@ try {
     click("导出 JSON"),
   ]);
   const buffer = await readFile(await file.path());
-  assert.equal(JSON.parse(buffer).items.length, 2);
+  assert.deepEqual(JSON.parse(buffer).items, items);
   await p.keyboard.press("Escape");
   await click("上传成绩");
   await click("本地档案");

@@ -31,6 +31,7 @@ function Log({ close }: { close: () => void }) {
     [items, load] = useState<Batch["items"]>(),
     [source, filter] = useState(""),
     [date, day] = useState(""),
+    [order, sortBy] = useState("original"),
     [change, setChange] = useState(""),
     [q, search] = useState(""),
     [limit, more] = useState(40);
@@ -98,6 +99,16 @@ function Log({ close }: { close: () => void }) {
       (s.title.toLowerCase().includes(term) || String(s.id) === term)
     );
   });
+  // filter() created a copy. Preserve the full original batch for JSON exports.
+  if (order === "gain") {
+    const gain = (s: Batch["items"][number]) =>
+      s.previous == null
+        ? -Infinity
+        : Math.round((s.achievement - s.previous) * 10000);
+    results?.sort((a, b) => gain(b) - gain(a));
+  } else if (order === "ra") results?.sort((a, b) => b.ra - a.ra);
+  else if (order === "achievement")
+    results?.sort((a, b) => b.achievement - a.achievement);
   return (
     <Modal title="上传记录" onClose={close}>
       {error && <p role="alert">{error}</p>}
@@ -149,6 +160,7 @@ function Log({ close }: { close: () => void }) {
             pick(b);
             load(undefined);
             setChange("");
+            sortBy("original");
             search("");
             more(40);
             fail("");
@@ -247,6 +259,21 @@ function Log({ close }: { close: () => void }) {
                   <option value="other">达成率未提升</option>
                 </select>
               )}
+              <select
+                aria-label="批次排序"
+                value={order}
+                onChange={(e) => {
+                  sortBy(e.target.value);
+                  more(40);
+                }}
+              >
+                <option value="original">原始顺序</option>
+                {active.added != null && (
+                  <option value="gain">提升幅度优先</option>
+                )}
+                <option value="achievement">达成率从高到低</option>
+                <option value="ra">RA 从高到低</option>
+              </select>
               <span className="historyCount" role="status">
                 匹配 {results?.length} / {items.length} 条
               </span>
@@ -271,7 +298,9 @@ function Log({ close }: { close: () => void }) {
               <strong>
                 {active.added != null &&
                   s.previous != null &&
-                  s.achievement > s.previous && <em>↑ 提升 </em>}
+                  s.achievement > s.previous && (
+                    <em>↑ +{(s.achievement - s.previous).toFixed(4)}% </em>
+                  )}
                 {s.title}
               </strong>
               <b>{s.achievement.toFixed(4)}%</b>
