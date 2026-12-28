@@ -68,3 +68,22 @@ test("读取远端可选次数，缺失时保持未知", async (t) => {
   assert.equal((await queryDf("", "test-only")).scores[0].playCount, 66);
   assert.equal(readScore(basic, false, true).playCount, undefined);
 });
+test("档案备份往返保留未标明时间，远端上传不携带本地时间字段", async () => {
+  const time = "2025-04-10T00:00:00.000Z";
+  for (const timeSource of [undefined, "play", "last", "upload"] as const) {
+    const row = { ...readScore(basic), time, timeSource };
+    const data = { scores: exportRows([row]) };
+    const { scores, preview } = await parseImport(Buffer.from(JSON.stringify(data)));
+    assert.equal(scores[0].timeSource, timeSource);
+    assert.equal(scores[0].time, time);
+    assert.equal(preview.timeCounts?.[timeSource ?? "unknown"], 1);
+    assert.deepEqual(exportRows([row], false), exportRows([readScore(basic)], false));
+  }
+  const batch = {
+    source: "local", at: time,
+    items: [{ ...basic, time: "bad", timeSource: "play", upload_time: time }],
+  };
+  const { scores } = await parseImport(Buffer.from(JSON.stringify(batch)));
+  assert.equal(scores[0].timeSource, "upload");
+  assert.equal(readScore({ ...basic, time }).timeSource, "play");
+});

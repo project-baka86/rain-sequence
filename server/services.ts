@@ -1,3 +1,5 @@
+import { exportRows } from "../shared/scoreTime.ts";
+export { exportRows };
 import { profile, InputError, bestScores } from "./charts.ts";
 import { readScore } from "./import.ts";
 import { difficulties, grade } from "../shared/model.ts";
@@ -220,27 +222,7 @@ export async function queryDf(
       "公开查询展示水鱼返回的 Best 50。查询自己的全部成绩请使用成绩导入 Token。",
   });
 }
-export function exportRows(rows: Score[], local = true) {
-  return rows.map((s) => ({
-    id: s.id,
-    type: s.type,
-    level_index: s.index,
-    achievements: s.achievement,
-    ...(local && s.time
-      ? {
-          [s.timeSource === "upload"
-            ? "upload_time"
-            : s.timeSource === "last"
-              ? "last_played_time"
-              : "play_time"]: s.time,
-        }
-      : {}),
-    ...(local && s.playCount != null ? { play_count: s.playCount } : {}),
-    dx_score: s.dx,
-    fc: s.fc || null,
-    fs: s.fs || null,
-  }));
-}
+
 export async function submit(
   source: "lxns" | "df",
   token: string,

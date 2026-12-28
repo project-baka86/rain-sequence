@@ -324,16 +324,11 @@ export function createLibrary(songs: Song[], newVersion: number) {
     const reasons = new Map<string, number>();
     for (const [position, row] of rows.entries()) {
       try {
-        const score = readScore(row, !!metadata);
-        // Batch JSON stores a normalized ISO timestamp next to its provenance.
-        if (history && score.time) {
-          const source = row.timeSource;
-          score.timeSource =
-            source === "last" || source === "play" || source === "upload"
-              ? source
-              : undefined;
-        }
-        items.push(score);
+        // Older Quartz batches may have a timestamp without its source.
+        const input = history && row.timeSource == null
+          ? { ...row, timeSource: "unknown" }
+          : row;
+        items.push(readScore(input, !!metadata));
       } catch (error) {
         if (!(error instanceof InputError)) throw error;
         reasons.set(error.message, (reasons.get(error.message) ?? 0) + 1);

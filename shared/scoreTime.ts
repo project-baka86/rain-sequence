@@ -67,8 +67,19 @@ export function readStamp(row: Record<string, unknown>): Stamp {
         : /^[+-]?[\d.]+$/.test(value)
           ? NaN
           : calendarTime(value);
-    if (Number.isFinite(ms) && ms > 0)
-      return { time: new Date(ms).toISOString(), timeSource };
+    if (!Number.isFinite(ms) || ms <= 0) continue;
+    const time = new Date(ms).toISOString();
+    if (key === "time" && row.timeSource !== undefined) {
+      const source = row.timeSource;
+      return {
+        time,
+        timeSource:
+          source === "last" || source === "play" || source === "upload"
+            ? source
+            : undefined,
+      };
+    }
+    return { time, timeSource };
   }
   return {};
 }
@@ -81,4 +92,28 @@ export function preferredStamp(a: Stamp, b: Stamp): Stamp {
       ? a
       : b;
   return { time: pick.time, timeSource: pick.timeSource };
+}
+
+export function exportRows(rows: Score[], local = true) {
+  return rows.map((s) => ({
+    id: s.id,
+    type: s.type,
+    level_index: s.index,
+    achievements: s.achievement,
+    ...(local && s.time
+      ? !s.timeSource
+        ? { time: s.time, timeSource: "unknown" }
+        : {
+            [s.timeSource === "upload"
+              ? "upload_time"
+              : s.timeSource === "last"
+                ? "last_played_time"
+                : "play_time"]: s.time,
+          }
+      : {}),
+    ...(local && s.playCount != null ? { play_count: s.playCount } : {}),
+    dx_score: s.dx,
+    fc: s.fc || null,
+    fs: s.fs || null,
+  }));
 }

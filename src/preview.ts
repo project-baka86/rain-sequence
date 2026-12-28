@@ -1,7 +1,8 @@
+import { exportRows } from "../shared/scoreTime";
 import { batch, type Batch } from "../shared/uploads";
 // Static preview only. Parse local archives on-device, without an upload or credentials.
 import { createLibrary } from "../shared/library";
-import type { Song, Score, Profile } from "../shared/model";
+import type { Song, Profile } from "../shared/model";
 type Local = "adx" | "local";
 let catalog: Promise<ReturnType<typeof createLibrary>> | undefined;
 async function library() {
@@ -121,23 +122,7 @@ export async function localAction(
   };
 }
 export function exportProfile(p: Profile) {
-  const scores = p.scores.map((s: Score) => ({
-    id: s.id,
-    level_index: s.index,
-    type: s.type,
-    achievements: s.achievement,
-    dx_score: s.dx,
-    fc: s.fc,
-    fs: s.fs,
-    ...{
-      [s.timeSource === "upload"
-        ? "upload_time"
-        : s.timeSource === "last"
-          ? "last_played_time"
-          : "play_time"]: s.time,
-    },
-    play_count: s.playCount,
-  }));
+  const scores = exportRows(p.scores);
   const a = document.createElement("a");
   a.href = URL.createObjectURL(
     new Blob([JSON.stringify({ name: p.name, scores })], {
