@@ -84,7 +84,12 @@ export function Review({
     <>
       {entry && (
         <section className="coachReview">
-          <div className="coachSummary">
+          <div
+            className="coachSummary"
+            tabIndex={-1}
+            role="group"
+            aria-label="训练复盘"
+          >
             <b>{entry.startedOn ? "跨日复盘" : "今日复盘"}</b>
             <span role="status">{summary(entry)}</span>
           </div>

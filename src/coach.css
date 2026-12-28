@@ -172,6 +172,9 @@
 }
 .coachTitle {
   margin: 26px 0 14px;
+}
+.coachSummary,
+.coachTitle {
   scroll-margin-top: 110px;
 }
 .coachTitle h2 {

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useRef, useLayoutEffect } from "react";
 import {
   Check,
   Play,
@@ -161,6 +161,22 @@ function SessionView({
     (live.get(scoreKey(s))?.achievement ?? -1) >= target;
   const rows = recap(items, p.scores, checked);
   const complete = rows.filter((r) => r.practiced).length;
+  const coach = useRef<HTMLDivElement>(null);
+  const [locating, locate] = useState(false);
+  // Starting a session inserts the recap above the charts. Wait for that layout.
+  useLayoutEffect(() => {
+    if (!locating) return;
+    const destination = coach.current?.querySelector<HTMLElement>(
+      complete === items.length
+        ? ".coachSummary"
+        : '.coachActions button[aria-pressed="false"]',
+    );
+    destination?.focus({ preventScroll: true });
+    destination?.scrollIntoView({
+      block: complete === items.length ? "start" : "center",
+    });
+    locate(false);
+  }, [locating, complete, items.length]);
   const tag = goal
     ? "冲刺 " + goal
     : (axis < 0 ? "综合" : analysis.axes[axis].label) + "强化训练";
@@ -192,7 +208,7 @@ function SessionView({
   }
   const gain = plan.total - base;
   return (
-    <div className="coach">
+    <div className="coach" ref={coach}>
       {resumed && (
         <div className="coachReview" role="status">
           已恢复 {day}{" "}
@@ -222,9 +238,7 @@ function SessionView({
               disabled={!items.length}
               onClick={() => {
                 if (!session) start();
-                document
-                  .getElementById("todaySet")
-                  ?.scrollIntoView({ block: "start" });
+                locate(true);
               }}
             >
               <Play size={16} fill="currentColor" />

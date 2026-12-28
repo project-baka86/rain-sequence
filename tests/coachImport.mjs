@@ -22,13 +22,11 @@ try {
     const json = {
       scores: [{ id: 1516, type: "dx", level_index: 3, achievements: value }],
     };
-    await p
-      .locator("input[type=file]")
-      .setInputFiles({
-        name: "training.json",
-        mimeType: "application/json",
-        buffer: Buffer.from(JSON.stringify(json)),
-      });
+    await p.locator("input[type=file]").setInputFiles({
+      name: "training.json",
+      mimeType: "application/json",
+      buffer: Buffer.from(JSON.stringify(json)),
+    });
     await click("确认上传 1 条");
     await p.locator("dialog[open]").waitFor({ state: "detached" });
   };
@@ -45,6 +43,12 @@ try {
   await upload(100.5);
   await p.getByText(/已练 1\/1 · 提升 1 · 达标 1/).waitFor();
   assert.match(await p.locator(".reviewRows").innerText(), /0\.6000/);
+  await click("查看复盘");
+  assert.ok(
+    await p
+      .locator(".coachSummary")
+      .evaluate((el) => el === document.activeElement),
+  );
   await p.locator(".servers .trigger").click();
   await p
     .locator(".servers .options button")

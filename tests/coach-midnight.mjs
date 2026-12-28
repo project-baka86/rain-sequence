@@ -16,6 +16,9 @@ try {
   await p.goto((process.env.APP || "http://localhost:3000") + "/#train");
   const names = () => p.locator(".coachSong").allTextContents();
   const mark = p.locator(".coachActions button");
+  const start = p.locator(".coachStart button");
+  await start.click();
+  assert.ok(await mark.first().evaluate((el) => el === document.activeElement));
   await mark.first().click();
   await p.getByText("已练习", { exact: true }).waitFor();
   const plan = await names();
@@ -25,6 +28,8 @@ try {
   await p.reload();
   await p.getByText("跨日复盘").waitFor();
   assert.deepEqual(await names(), plan);
+  await start.click();
+  assert.ok(await mark.nth(1).evaluate((el) => el === document.activeElement));
   await mark.nth(1).click();
   await p.getByText(/已练 2\//).waitFor();
   assert.match(await p.locator(".coachLabel").innerText(), /04\.15/);
