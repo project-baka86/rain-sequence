@@ -70,8 +70,7 @@ export function Upload({
   done: (msg: string, p?: Profile) => void;
 }) {
   const [source, set] = useState<Source>(initial),
-    [file, select] = useState<File>(),
-    [preview, show] = useState<Preview>(),
+    [preview, show] = useState<Preview & { file: File; target: Source }>(),
     [busy, wait] = useState(false),
     [error, fail] = useState(""),
     [name, rename] = useState(""),
@@ -85,27 +84,38 @@ export function Upload({
     remote = source === "df" || source === "lxns";
   function reset() {
     show(undefined);
-    select(undefined);
     fail("");
     enter("");
     rename("");
   }
   function change(s: Source) {
-    if (s === source) return;
+    if (busy || s === source) return;
     reset();
     set(s);
   }
-  async function read(f?: File) {
-    if (!f || busy) return;
-    const s = f.name.toLowerCase() === "cache" ? "adx" : source;
-    if (s !== source) change(s);
+  async function read(input?: File | "example") {
+    if (!input || busy) return;
     fail("");
     wait(true);
     try {
-      if (f.size > 8388608) throw Error("文件超过 8 MB。");
-      const data = await request<Preview>("import/" + s, f);
-      select(f);
-      show(data);
+      let file: File;
+      if (input === "example") {
+        const filename = adx ? "adx-example.json" : "example.json";
+        try {
+          const res = await fetch("/" + filename, {
+            signal: AbortSignal.timeout(15000),
+          });
+          if (!res.ok) throw Error();
+          file = new File([await res.blob()], filename);
+        } catch {
+          throw Error("无法读取示例，请重试。");
+        }
+      } else file = input;
+      const target = file.name.toLowerCase() === "cache" ? "adx" : source;
+      if (target !== source) change(target);
+      if (file.size > 8388608) throw Error("文件超过 8 MB。");
+      const data = await request<Preview>("import/" + target, file);
+      show({ ...data, file, target });
     } catch (e) {
       fail((e as Error).message);
     } finally {
@@ -113,7 +123,7 @@ export function Upload({
     }
   }
   async function save() {
-    if (!file) return;
+    if (busy || !preview || preview.target !== source) return;
     fail("");
     wait(true);
     try {
@@ -123,7 +133,7 @@ export function Upload({
         profile?: Profile;
       }>(
         "import/" + source + "?confirm=1&name=" + encodeURIComponent(name),
-        file,
+        preview.file,
         token,
         false,
         grant,
@@ -201,6 +211,7 @@ export function Upload({
             hidden
             ref={input}
             type="file"
+            disabled={busy}
             aria-label="成绩文件"
             onChange={(e) => {
               read(e.target.files?.[0]);
@@ -234,22 +245,17 @@ export function Upload({
               <button
                 className="textButton"
                 disabled={busy}
-                onClick={async () => {
-                  const filename = adx ? "adx-example.json" : "example.json";
-                  try {
-                    const res = await fetch("/" + filename);
-                    if (!res.ok) throw Error();
-                    await read(new File([await res.blob()], filename));
-                  } catch {
-                    fail("无法读取示例，请重试。");
-                  }
-                }}
+                onClick={() => read("example")}
               >
                 试用示例文件 →
               </button>
             ) : (
               !adx && (
-                <button className="textButton" onClick={() => change("adx")}>
+                <button
+                  className="textButton"
+                  disabled={busy}
+                  onClick={() => change("adx")}
+                >
                   导入 AstroDX →
                 </button>
               )
@@ -261,7 +267,7 @@ export function Upload({
           <div className="fileInfo">
             <FileCheck2 />
             <div>
-              <b>{file?.name}</b>
+              <b>{preview.file.name}</b>
               <small>
                 {preview.format} · 可导入 {preview.count} 张谱面 · 跳过{" "}
                 {preview.skipped} 条
