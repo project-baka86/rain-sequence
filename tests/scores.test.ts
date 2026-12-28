@@ -96,3 +96,16 @@ test("模拟验证两个服务的读取、鉴权与上传字段", async (t) => {
   await submit("df", "test-key", scores);
   assert.equal(mock.mock.callCount(), 5);
 });
+test("跳过原因覆盖全部记录，示例保留展开后序号且最多六条", async () => {
+  const valid = { id: 1516, type: "dx", level_index: 3, achievements: 100 };
+  const { preview } = await parseImport(Buffer.from(JSON.stringify([
+    valid, ...Array(7).fill({ ...valid, achievements: 102 }), {},
+  ])));
+  assert.equal(preview.skipped, 8);
+  assert.equal(preview.failures.length, 6);
+  assert.match(preview.failures[0], /^第 2 条 · 1516/);
+  assert.deepEqual(preview.skipReasons, [
+    { reason: "达成率应在 0 至 101 之间", count: 7 },
+    { reason: "难度无效", count: 1 },
+  ]);
+});

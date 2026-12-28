@@ -69,6 +69,7 @@ export type Preview = {
   duplicates?: number;
   skipped: number;
   failures: string[];
+  skipReasons?: { reason: string; count: number }[];
   format: string;
   items: Score[];
   adx: boolean;

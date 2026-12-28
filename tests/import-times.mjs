@@ -69,6 +69,21 @@ try {
   }
   await p.setViewportSize({ width: 320, height: 720 });
   await click("重选");
+  await input.setInputFiles({
+    name: "scores".repeat(25) + ".json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify([
+      row, ...Array(7).fill({ title: "a".repeat(80) }), { ...row, dx: -1 },
+    ])),
+  });
+  const details = p.locator(".skipDetails");
+  await details.locator("summary").click();
+  assert.match(await details.innerText(), /难度无效 · 7 条/);
+  assert.match(await details.innerText(), /DX 分数无效 · 1 条/);
+  assert.match(await details.innerText(), /仅列出前 6 条/);
+  assert.match(await details.innerText(), /第 2 条/);
+  assert(await p.locator("dialog").evaluate(el => el.scrollWidth <= el.clientWidth));
+  await click("重选");
   await click("AstroDX");
   await input.setInputFiles("public/adx-example.json");
   await info.waitFor();

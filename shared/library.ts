@@ -316,7 +316,8 @@ export function createLibrary(songs: Song[], newVersion: number) {
       throw new InputError("单次最多支持 20,000 条成绩。");
     const items: Score[] = [],
       failures: string[] = [];
-    for (const row of rows) {
+    const reasons = new Map<string, number>();
+    for (const [position, row] of rows.entries()) {
       try {
         const score = readScore(row, !!metadata);
         // Batch JSON stores a normalized ISO timestamp next to its provenance.
@@ -330,14 +331,14 @@ export function createLibrary(songs: Song[], newVersion: number) {
         items.push(score);
       } catch (error) {
         if (!(error instanceof InputError)) throw error;
-        if (failures.length < 6)
+        reasons.set(error.message, (reasons.get(error.message) ?? 0) + 1);
+        if (failures.length < 6) {
+          const label = [row.title, row.song_name, row.song_id, row.id, row.musicId]
+            .find((v) => (typeof v === "string" && v.trim()) || typeof v === "number");
           failures.push(
-            String(
-              row.title || row.song_name || row.song_id || row.id || "未知曲目",
-            ).slice(0, 55) +
-              " · " +
-              error.message,
+            `第 ${position + 1} 条 · ${String(label ?? "未知曲目").slice(0, 55)} · ${error.message}`,
           );
+        }
       }
     }
     if (!items.length) throw new InputError("没有可导入的成绩。" + failures[0]);
@@ -353,6 +354,7 @@ export function createLibrary(songs: Song[], newVersion: number) {
         duplicates: items.length - scores.length,
         skipped: rows.length - items.length,
         failures,
+        skipReasons: Array.from(reasons, ([reason, count]) => ({ reason, count })),
         items: scores.slice(0, 3),
       },
       scores,

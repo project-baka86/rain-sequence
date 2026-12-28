@@ -316,8 +316,14 @@ export function Upload({
             ))}
           </div>
           {preview.skipped > 0 && (
-            <details>
+            <details className="skipDetails">
               <summary>查看跳过原因</summary>
+              {preview.skipReasons?.map(({ reason, count }) => (
+                <p key={reason}>{reason} · {count} 条</p>
+              ))}
+              {preview.skipped > preview.failures.length && (
+                <b>仅列出前 {preview.failures.length} 条跳过的成绩</b>
+              )}
               {preview.failures.map((s, i) => (
                 <p key={i}>{s}</p>
               ))}

@@ -1060,6 +1060,14 @@ dialog::backdrop {
   background: var(--soft);
   border-radius: 16px;
 }
+.fileInfo > div,
+.skipDetails {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.fileInfo > button {
+  flex-shrink: 0;
+}
 .fileInfo > svg {
   color: var(--accent);
 }
