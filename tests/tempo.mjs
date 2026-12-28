@@ -60,10 +60,47 @@ try {
   );
   const click = (name) =>
     p.getByRole("button", { name, exact: true }).first().click();
-  await cursor.press("Home");
+  await click("回到开头");
+  assert.equal(await cursor.inputValue(), "0");
+  for (const width of [320, 390, 768, 820, 821, 1280]) {
+    await p.setViewportSize({ width, height: 840 });
+    const deck = p.locator(".deckRow");
+    assert.ok(
+      await deck.evaluate((el) => {
+        const boxes = [...el.children].map((node) =>
+          node.getBoundingClientRect(),
+        );
+        return (
+          el.scrollWidth <= el.clientWidth + 1 &&
+          boxes.every(
+            (box, i) =>
+              box.width > 0 &&
+              box.left >= 0 &&
+              box.right <= innerWidth + 1 &&
+              (innerWidth > 820 ||
+                i === 0 ||
+                i === 6 ||
+                (box.height >= 44 && box.width >= 40)) &&
+              boxes
+                .slice(i + 1)
+                .every(
+                  (other) =>
+                    box.right <= other.left ||
+                    other.right <= box.left ||
+                    box.bottom <= other.top ||
+                    other.bottom <= box.top,
+                ),
+          )
+        );
+      }),
+      "transport at " + width,
+    );
+  }
+  await p.setViewportSize({ width: 320, height: 840 });
   const panel = p.locator(".drills details");
   if (!(await panel.evaluate((el) => el.open)))
     await panel.locator("summary").click();
+  assert.ok(await p.locator(".toTop").isHidden());
   const target = p.getByLabel("目标小节");
   const position = p.locator(".drillMeasures span");
   assert.equal(await position.innerText(), "1 / 7");

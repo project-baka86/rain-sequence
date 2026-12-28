@@ -753,18 +753,20 @@ function Deck({
               </div>
               <div className="drillFrames">
                 <button
+                  disabled={time <= (looping ? a : 0)}
                   onClick={() => {
                     run(false);
-                    seek(time - 1 / 60);
+                    seek(Math.max(looping ? a : 0, time - 1 / 60));
                   }}
                 >
                   −1 帧
                 </button>
                 <time>{precise(time)}</time>
                 <button
+                  disabled={time >= (looping ? b : track.duration)}
                   onClick={() => {
                     run(false);
-                    seek(time + 1 / 60);
+                    seek(Math.min(looping ? b : track.duration, time + 1 / 60));
                   }}
                 >
                   +1 帧

@@ -73,7 +73,13 @@ try {
   await page.getByText("短切", { exact: true }).click();
   assert.match(await page.locator(".drills summary").innerText(), /0.10 秒/);
   assert.equal(await page.locator(".scrub input").inputValue(), "5");
+  const backward = page.getByRole("button", { name: "−1 帧", exact: true });
+  const forward = page.getByRole("button", { name: "+1 帧", exact: true });
+  assert.ok(await backward.isDisabled());
+  await forward.click();
+  assert.ok(await backward.isEnabled());
   await click("定位到 B");
+  assert.ok(await forward.isDisabled());
   assert.equal(await page.locator(".scrub input").inputValue(), "5.1");
   await click("B 延后 0.1 秒");
   await click("收藏区间");
