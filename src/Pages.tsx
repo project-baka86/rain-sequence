@@ -244,7 +244,9 @@ function ScoreRow({
   score: s,
   inspect,
   pos,
+  showPlays,
 }: {
+  showPlays?: boolean;
   score: Score;
   inspect: Inspect;
   pos?: number;
@@ -304,6 +306,13 @@ function ScoreRow({
             {s.title}
           </span>
           <TrackMeta s={s} />
+          {showPlays && (
+            <span className="scorePlays">
+              {s.playCount == null
+                ? "次数未提供"
+                : "游玩 " + fmt(s.playCount) + " 次"}
+            </span>
+          )}
         </span>
       </span>
       <strong className="ach">
@@ -331,11 +340,13 @@ function Table({
   rows,
   inspect,
   ranked = false,
+  showPlays,
   clear,
 }: {
   rows: Score[];
   inspect: Inspect;
   ranked?: boolean;
+  showPlays?: boolean;
   clear?: () => void;
 }) {
   return (
@@ -351,6 +362,7 @@ function Table({
         <ScoreRow
           key={scoreKey(s) + ":" + i}
           score={s}
+          showPlays={showPlays}
           pos={ranked ? i + 1 : undefined}
           inspect={inspect}
         />
@@ -762,6 +774,14 @@ function ScoreList({
             ? s.achievement < 99
             : grade(s.achievement) === mark)),
     );
+    if (sort === "次数升序" || sort === "次数降序") {
+      const direction = sort === "次数升序" ? 1 : -1;
+      return result.sort((a, b) => {
+        if (a.playCount == null) return b.playCount == null ? 0 : 1;
+        if (b.playCount == null) return -1;
+        return direction * (a.playCount - b.playCount);
+      });
+    }
     return result.sort(
       sort === "Rating"
         ? byRating
@@ -876,7 +896,7 @@ function ScoreList({
         >
           {scoreOrders.map((x) => (
             <option key={x} value={x}>
-              {x === "达成率升序" ? x : "按" + x + "排序"}
+              {x.endsWith("升序") || x.endsWith("降序") ? x : "按" + x + "排序"}
             </option>
           ))}
         </select>
@@ -888,6 +908,7 @@ function ScoreList({
         clear={clear}
       />
       <Table
+        showPlays={sort.startsWith("次数") || !!(f.v.minPlays || f.v.maxPlays)}
         rows={filtered.slice(pageIdx * size, (pageIdx + 1) * size)}
         inspect={inspect}
         clear={clear}

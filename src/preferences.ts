@@ -53,6 +53,8 @@ export const scoreOrders = [
   "达成率升序",
   "定数",
   "DX 分数",
+  "次数降序",
+  "次数升序",
 ];
 export const rates = [0.25, 0.5, 0.75, 1, 1.25, 1.5];
 export const mirrors = ["none", "horizontal", "vertical", "rotate180"];

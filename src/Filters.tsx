@@ -33,6 +33,8 @@ const blank = {
   fc: "",
   fs: "",
   era: "",
+  minPlays: "",
+  maxPlays: "",
   minRa: "",
   maxRa: "",
   minAch: "",
@@ -102,6 +104,7 @@ export function useFilters(
         (!v.era || s.isNew === (v.era === "新曲")) &&
         award(v.fc, s.fc) &&
         award(v.fs, s.fs) &&
+        range(s.playCount, v.minPlays, v.maxPlays) &&
         range(s.ra, v.minRa, v.maxRa) &&
         range(s.achievement, v.minAch, v.maxAch)
       );
@@ -180,6 +183,7 @@ export function More({
     ranges.push(
       ["minAch", "maxAch", "达成率 %", 0.0001],
       ["minRa", "maxRa", "Rating", 1],
+      ["minPlays", "maxPlays", "游玩次数", 1],
     );
   const labels = new Map<Field, string>();
   if (v.from) labels.set("from", "起始日 · " + v.from);
