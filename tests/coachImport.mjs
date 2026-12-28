@@ -43,6 +43,10 @@ try {
   await upload(100.5);
   await p.getByText(/已练 1\/1 · 提升 1 · 达标 1/).waitFor();
   assert.match(await p.locator(".reviewRows").innerText(), /0\.6000/);
+  assert.match(
+    await p.locator(".reviewRows small").innerText(),
+    /DX · Master · 已达标/,
+  );
   await click("查看复盘");
   assert.ok(
     await p

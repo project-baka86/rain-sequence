@@ -471,6 +471,30 @@
   font-weight: 500;
   color: var(--sub);
 }
+.recapFilter {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+.recapFilter select {
+  padding: 8px 10px;
+  min-height: 42px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink);
+  font-size: 16px;
+}
+.reviewRows small {
+  display: block;
+  color: var(--sub);
+  font-size: 12px;
+  font-weight: 500;
+  margin-top: 3px;
+  white-space: normal;
+}
 .reviewRows > div {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 100px 104px;
@@ -510,7 +534,7 @@
     font-size: 12px;
   }
   .reviewRows > div {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 4px;
   }
   .reviewRows b {

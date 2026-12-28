@@ -22,6 +22,15 @@ try {
   await mark.first().click();
   await p.getByText("已练习", { exact: true }).waitFor();
   const plan = await names();
+  const filter = p.getByLabel("复盘筛选");
+  const rows = p.locator(".reviewRows > div");
+  await filter.selectOption("pending");
+  assert.equal(await rows.count(), plan.length - 1);
+  await filter.selectOption("short");
+  assert.equal(await rows.count(), 1);
+  assert.match(await rows.first().innerText(), /(DX|SD) · .* · 已练习/);
+  await filter.selectOption("met");
+  await p.getByText("没有符合条件的谱面").waitFor();
   await p.clock.fastForward(25 * 60 * 1000);
   await p.getByText("跨日复盘").waitFor();
   assert.deepEqual(await names(), plan);
@@ -45,6 +54,26 @@ try {
   await p.locator(".reviewArchive summary").first().click();
   await p.locator(".reviewArchive details summary").first().click();
   await p.getByText("开始训练于 2026-04-15").waitFor();
+  await filter.selectOption("short");
+  assert.equal(await rows.count(), 2);
+  assert.ok(
+    await p.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth + 1,
+    ),
+  );
+  await p.evaluate(() => {
+    const key = Object.keys(localStorage).find((k) =>
+      k.endsWith(".coach.recaps"),
+    );
+    const data = JSON.parse(localStorage.getItem(key));
+    delete data[0].rows[0].key;
+    localStorage.setItem(key, JSON.stringify(data));
+  });
+  await p.reload();
+  await p.locator(".reviewArchive summary").first().click();
+  await p.locator(".reviewArchive details summary").first().click();
+  assert.equal(await rows.count(), plan.length);
+  assert.equal(await rows.first().locator("small").innerText(), "已练习");
   console.log(
     "Cross-midnight training, reload, progress, recap and next day passed",
   );

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { difficulties } from "../shared/model";
 import type { Recap } from "../shared/recap";
 function summary({ rows }: Recap) {
   return (
@@ -12,16 +13,61 @@ function summary({ rows }: Recap) {
     rows.filter((r) => r.reached).length
   );
 }
+function chartLabel(key: string) {
+  // Existing local recaps already store the chart identity in scoreKey format.
+  if (typeof key !== "string") return "";
+  const [, type, index] = key.split("/");
+  const name = difficulties[Number(index)];
+  if (!name || (type !== "dx" && type !== "standard")) return "";
+  return (type === "dx" ? "DX" : "SD") + " · " + name + " · ";
+}
 function Breakdown({ entry }: { entry: Recap }) {
+  const [filter, select] = useState("all");
+  const rows = entry.rows.filter((r) => {
+    switch (filter) {
+      case "pending":
+        return !r.practiced;
+      case "short":
+        return r.practiced && !r.reached;
+      case "met":
+        return r.reached;
+      default:
+        return true;
+    }
+  });
   return (
     <div className="reviewRows">
       <p>
         档案 Rating 变化 {entry.change > 0 ? "+" : ""}
         {entry.change}，含曲单外的成绩变化。
       </p>
-      {entry.rows.map((r) => (
-        <div key={r.key}>
-          <b>{r.title}</b>
+      {entry.rows.length > 1 && (
+        <label className="recapFilter">
+          <select
+            aria-label="复盘筛选"
+            value={filter}
+            onChange={(e) => select(e.target.value)}
+          >
+            <option value="all">全部谱面</option>
+            <option value="pending">待练习</option>
+            <option value="short">已练未达标</option>
+            <option value="met">已达标</option>
+          </select>
+          <span role="status">
+            {rows.length} / {entry.rows.length} 张
+          </span>
+        </label>
+      )}
+      {!rows.length && <p>没有符合条件的谱面</p>}
+      {rows.map((r, i) => (
+        <div key={r.key ?? i}>
+          <b>
+            {r.title}
+            <small>
+              {chartLabel(r.key)}
+              {r.reached ? "已达标" : r.practiced ? "已练习" : "待练习"}
+            </small>
+          </b>
           <span>
             {r.delta === null
               ? "无记录"
