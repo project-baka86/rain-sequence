@@ -1,5 +1,6 @@
 import { useState, useMemo } from "react";
 import { type Score, scoreKey, normalize, difficulties } from "../shared/model";
+import { matchesSongId } from "./discovery";
 import { Cover } from "./ui";
 import type { ToolProps } from "./LabTools";
 import "./lab-counts.css";
@@ -51,12 +52,13 @@ function Counts({ p, catalog, inspect, initial }: ToolProps) {
   const [recent, sample] = useState(!totals.length),
     [view, select] = useState(normalize(initial) === "pca50" ? "all" : "split"),
     [q, search] = useState("");
+  const [expanded, expand] = useState<Record<string, number>>({});
   const byId = useMemo(() => new Map(catalog.map((s) => [s.id, s])), [catalog]);
   const needle = normalize(q);
   const rows = (recent ? samples : totals).filter(
     ({ s }) =>
       !needle ||
-      String(s.id) === needle ||
+      matchesSongId(s.id, s.type === "dx", needle) ||
       normalize(s.title).includes(needle) ||
       byId.get(s.id)?.aliases?.some((a) => normalize(a).includes(needle)),
   );
@@ -67,7 +69,7 @@ function Counts({ p, catalog, inspect, initial }: ToolProps) {
           ?.difficulties[s.type].find((c) => c.difficulty === s.index)?.jp ===
         "MAGiCAL"
       : s.isNew;
-  function group(list: Count[], max: number) {
+  function group(list: Count[]) {
     const map = new Map<string, Count[]>();
     for (const row of list) {
       const key = view === "songs" ? String(row.s.id) : scoreKey(row.s);
@@ -81,31 +83,27 @@ function Counts({ p, catalog, inspect, initial }: ToolProps) {
         items: items.sort((a, b) => b.value - a.value),
         value: items.reduce((n, x) => n + x.value, 0),
       }))
-      .sort((a, b) => b.value - a.value || a.items[0].s.id - b.items[0].s.id)
-      .slice(0, max);
+      .sort((a, b) => b.value - a.value || a.items[0].s.id - b.items[0].s.id);
   }
   const groups =
     view === "split"
       ? [
           {
-            label: "旧曲 · 前 35",
-            items: group(
-              rows.filter((x) => !fresh(x.s)),
-              35,
-            ),
+            label: "旧曲",
+            limit: 35,
+            items: group(rows.filter((x) => !fresh(x.s))),
           },
           {
-            label: "新曲 · 前 15",
-            items: group(
-              rows.filter((x) => fresh(x.s)),
-              15,
-            ),
+            label: "新曲",
+            limit: 15,
+            items: group(rows.filter((x) => fresh(x.s))),
           },
         ]
       : [
           {
-            label: view === "songs" ? "曲目 · 前 50" : "谱面 · 前 50",
-            items: group(rows, 50),
+            label: view === "songs" ? "曲目" : "谱面",
+            limit: 50,
+            items: group(rows),
           },
         ];
   const unit = recent ? "条" : "次";
@@ -117,14 +115,20 @@ function Counts({ p, catalog, inspect, initial }: ToolProps) {
         <button
           disabled={!totals.length}
           aria-pressed={!recent}
-          onClick={() => sample(false)}
+          onClick={() => {
+            if (recent) expand({});
+            sample(false);
+          }}
         >
           累计次数
         </button>
         <button
           disabled={!samples.length}
           aria-pressed={recent}
-          onClick={() => sample(true)}
+          onClick={() => {
+            if (!recent) expand({});
+            sample(true);
+          }}
         >
           近期可见记录
         </button>
@@ -158,7 +162,10 @@ function Counts({ p, catalog, inspect, initial }: ToolProps) {
           <button
             key={key}
             aria-pressed={view === key}
-            onClick={() => select(key)}
+            onClick={() => {
+              if (view !== key) expand({});
+              select(key);
+            }}
           >
             {label}
           </button>
@@ -168,15 +175,25 @@ function Counts({ p, catalog, inspect, initial }: ToolProps) {
           aria-label="游玩榜曲目检索"
           placeholder="按曲名、别名或 ID 筛选后排行"
           value={q}
-          onChange={(e) => search(e.target.value)}
+          onChange={(e) => {
+            expand({});
+            search(e.target.value);
+          }}
         />
       </div>
       {!rows.length && needle && <p role="status">暂无匹配的游玩记录</p>}
-      {groups.map((g) =>
-        !g.items.length ? null : (
+      {groups.map((g) => {
+        if (!g.items.length) return null;
+        const shown = Math.min(
+          g.items.length,
+          g.limit + (expanded[g.label] ?? 0),
+        );
+        return (
           <section key={g.label}>
-            <h3>{g.label}</h3>
-            {g.items.map(({ key, items, value }, i) => {
+            <h3 aria-live="polite">
+              {g.label} · 已显示 {shown} / {g.items.length}
+            </h3>
+            {g.items.slice(0, shown).map(({ key, items, value }, i) => {
               const top = items[0].s;
               return (
                 <div className="countEntry" key={key}>
@@ -223,9 +240,22 @@ function Counts({ p, catalog, inspect, initial }: ToolProps) {
                 </div>
               );
             })}
+            {shown < g.items.length && (
+              <button
+                className="textButton countMore"
+                onClick={() =>
+                  expand((prev) => ({
+                    ...prev,
+                    [g.label]: (prev[g.label] ?? 0) + 50,
+                  }))
+                }
+              >
+                查看更多{g.label}（剩余 {g.items.length - shown}）
+              </button>
+            )}
           </section>
-        ),
-      )}
+        );
+      })}
     </div>
   );
 }

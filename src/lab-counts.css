@@ -12,7 +12,7 @@
 }
 .countEntry .countMain {
   display: grid;
-  grid-template-columns: 20px 42px minmax(0, 1fr) auto;
+  grid-template-columns: minmax(3ch, max-content) 42px minmax(0, 1fr) auto;
   align-items: center;
   width: 100%;
   gap: 9px;
@@ -70,4 +70,9 @@
 }
 .countBar i {
   background: var(--accent);
+}
+.countBoard .countMore {
+  min-height: 44px;
+  width: 100%;
+  justify-content: center;
 }
