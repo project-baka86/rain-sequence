@@ -58,6 +58,23 @@ try {
   );
   await click("移除区间");
   assert.equal(await page.locator(".drillMark").count(), 0);
+  // 5.1 - 5 is slightly below 0.1 in floating point.
+  await click("B 延后 0.1 秒");
+  await click("A 提前 0.1 秒");
+  await click("前进五秒");
+  await click("设为 A");
+  await page.getByText(/循环中 · 0.10 秒/).waitFor();
+  await click("收藏区间");
+  await page.getByLabel("练习备注").fill("短切");
+  await click("保存备注");
+  await page.reload();
+  await page.locator(".drills summary").click();
+  assert.equal(await page.locator(".drillMark").count(), 1);
+  await page.getByText("短切", { exact: true }).click();
+  assert.match(await page.locator(".drills summary").innerText(), /0.10 秒/);
+  assert.equal(await page.locator(".scrub input").inputValue(), "5");
+  await click("定位到 B");
+  assert.equal(await page.locator(".scrub input").inputValue(), "5.1");
   console.log(
     "320px drill controls, range guard, mark rename, recall and delete passed",
   );

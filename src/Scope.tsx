@@ -25,6 +25,16 @@ import { timeline } from "./timeline";
 import { MainRenderer } from "../vendor/maimai-chart-engine/src";
 import { reduced } from "./ui";
 type Track = ReturnType<typeof timeline>;
+// Subtracting two valid tenth-second endpoints can round below 0.1.
+function validRange(a: number, b: number, duration: number) {
+  return (
+    Number.isFinite(a) &&
+    Number.isFinite(b) &&
+    a >= 0 &&
+    b <= duration &&
+    b - a >= 0.1 - 1e-8
+  );
+}
 function precise(n: number) {
   const ticks = Math.round(n * 100);
   return seconds(ticks / 100) + "." + String(ticks % 100).padStart(2, "0");
@@ -301,11 +311,7 @@ function Deck({
         ? rows.filter(
             (m) =>
               m &&
-              Number.isFinite(m.a) &&
-              Number.isFinite(m.b) &&
-              m.a >= 0 &&
-              m.b - m.a >= 0.1 &&
-              m.b <= track.duration &&
+              validRange(m.a, m.b, track.duration) &&
               typeof m.note === "string",
           )
         : [];
@@ -329,9 +335,7 @@ function Deck({
   }
   function adjust(point: "A" | "B", n: number) {
     if (
-      n < 0 ||
-      n > track.duration ||
-      (point === "A" ? b - n : n - a) < 0.1 - 1e-8
+      !validRange(point === "A" ? n : a, point === "B" ? n : b, track.duration)
     ) {
       tell("区间应在歌曲内，且 B 至少比 A 晚 0.1 秒。");
       return;
@@ -344,9 +348,10 @@ function Deck({
   }
   function segment(from: number, to: number) {
     tell("");
-    const x = Math.max(0, Math.min(track.duration - 0.2, from));
+    const exact = validRange(from, to, track.duration);
+    const x = exact ? from : Math.max(0, Math.min(track.duration - 0.2, from));
     start(x);
-    end(Math.min(track.duration, Math.max(x + 0.2, to)));
+    end(exact ? to : Math.min(track.duration, Math.max(x + 0.2, to)));
     repeat(true);
     seek(x);
   }
