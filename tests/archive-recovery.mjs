@@ -15,6 +15,44 @@ try {
   const data = await (await page.request.get(root + "/api/demo")).json();
   await page.goto(root + "/#scores");
   await page.locator(".scoreRow").first().waitFor();
+  const pull = (mode = "down") =>
+    page.evaluate((mode) => {
+      window.scrollTo({ top: 0, behavior: "instant" });
+      const send = (type, x, y) => {
+        const point = new Touch({
+          target: document.body,
+          identifier: 1,
+          clientX: x,
+          clientY: y,
+        });
+        window.dispatchEvent(
+          new TouchEvent(type, {
+            touches: type === "touchstart" ? [point] : [],
+            changedTouches: [point],
+          }),
+        );
+      };
+      send("touchstart", 25, 20);
+      if (mode === "cancel") send("touchcancel", 25, 70);
+      send("touchend", mode === "side" ? 285 : 25, 180);
+    }, mode);
+  let refreshes = 0;
+  await page.route(
+    "**/api/demo",
+    (r) => {
+      refreshes++;
+      return r.abort();
+    },
+    { times: 1 },
+  );
+  await pull("side");
+  await pull("cancel");
+  await pull();
+  await page.getByText("成绩加载失败，已保留当前成绩。").waitFor();
+  assert.equal(refreshes, 1);
+  assert.equal(await page.locator(".scoreRow").count(), 15);
+  await pull();
+  await page.getByText("已重新载入示例数据").waitFor();
   const remembered = () => page.evaluate(() => localStorage.getItem("archive"));
   let action = "offline";
   await page.route("**/api/query", (r) => {
@@ -44,7 +82,8 @@ try {
     await retry.click();
     await page.getByText(/档案仍无法读取/).waitFor();
     action = "ready";
-    await retry.click();
+    if (source === "adx") await pull();
+    else await retry.click();
     await retry.waitFor({ state: "hidden" });
     await page.waitForFunction(
       () => document.querySelectorAll(".scoreRow").length === 1,

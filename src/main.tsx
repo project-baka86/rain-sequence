@@ -322,15 +322,23 @@ function App() {
     );
     if (!stay) go(0);
   }
-  async function demo(stay = false, fallback?: "local" | "adx") {
+  async function demo(
+    stay = false,
+    fallback?: "local" | "adx",
+    refreshing = false,
+  ) {
     const run = ++sequence.current;
     wait(false);
     fail("");
     try {
       const data = await request<Profile>("demo");
-      if (sequence.current === run) present(data, stay, fallback);
+      if (sequence.current !== run) return;
+      present(data, stay, fallback);
+      if (refreshing) notify("已重新载入示例数据");
     } catch {
-      if (sequence.current === run) fail("成绩加载失败，请检查网络后重试。");
+      if (sequence.current !== run) return;
+      if (profile) notify("成绩加载失败，已保留当前成绩。");
+      else fail("成绩加载失败，请检查网络后重试。");
     }
   }
   async function lookup(
@@ -370,32 +378,57 @@ function App() {
     )
       return;
     const source = profile.source;
-    let y = -1;
+    let origin: Touch | undefined;
+    function cancel() {
+      origin = undefined;
+    }
     function begin(e: TouchEvent) {
-      y =
+      origin =
         scrollY <= 0 &&
         e.touches.length === 1 &&
         !document.querySelector("dialog[open]")
-          ? e.touches[0].clientY
-          : -1;
+          ? e.touches[0]
+          : undefined;
     }
     function refresh(e: TouchEvent) {
-      if (y >= 0 && scrollY <= 0 && e.changedTouches[0].clientY - y > 110) {
-        y = -1;
-        void (
-          source === "demo"
-            ? demo(true, pendingArchive)
-            : lookup("", "", undefined, source, true)
-        )
-          .then(() => notify("成绩已刷新"))
-          .catch((e) => notify(e.message));
+      const start = origin;
+      cancel();
+      const end = e.changedTouches[0];
+      if (
+        !start ||
+        !end ||
+        start.identifier !== end.identifier ||
+        e.touches.length ||
+        scrollY > 0 ||
+        document.querySelector("dialog[open]")
+      )
+        return;
+      const dy = end.clientY - start.clientY;
+      if (dy <= 110 || dy <= Math.abs(end.clientX - start.clientX)) return;
+      if (pendingArchive) {
+        void loadArchive(pendingArchive);
+      } else if (source === "demo") {
+        void demo(true, undefined, true);
+      } else {
+        const pending = lookup("", "", undefined, source, true);
+        const run = sequence.current;
+        void pending.then(
+          () => {
+            if (run === sequence.current) notify("成绩已刷新");
+          },
+          (e) => {
+            if (run === sequence.current) notify(e.message);
+          },
+        );
       }
     }
     window.addEventListener("touchstart", begin, { passive: true });
     window.addEventListener("touchend", refresh);
+    window.addEventListener("touchcancel", cancel);
     return () => {
       window.removeEventListener("touchstart", begin);
       window.removeEventListener("touchend", refresh);
+      window.removeEventListener("touchcancel", cancel);
     };
   }, [page, profile, modal, busy, pendingArchive]);
   async function loadArchive(s: "local" | "adx") {
