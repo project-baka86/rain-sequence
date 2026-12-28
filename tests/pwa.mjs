@@ -43,6 +43,37 @@ try {
         !/^\/api\/(songs|config|demo)(\.json)?$/.test(s),
     ),
   );
+  const catalog = list.find((path) => /^\/api\/songs(\.json)?$/.test(path));
+  assert.ok(catalog);
+  const readCatalog = () =>
+    p.evaluate(async (path) => {
+      const rows = await (await fetch(path)).json();
+      return [rows.length, rows[0]?.title];
+    }, catalog);
+  const original = await readCatalog();
+  assert.ok(original[0] > 0);
+  let requests = 0;
+  await p.context().route(
+    "**" + catalog,
+    (route) => {
+      requests++;
+      return route.fulfill({
+        body: ["[]", "[{}]", "<html>error</html>"][requests - 1],
+        contentType: "application/json",
+      });
+    },
+    { times: 3 },
+  );
+  for (let i = 0; i < 3; i++) assert.deepEqual(await readCatalog(), original);
+  assert.equal(requests, 3);
+  assert.deepEqual(
+    await p.evaluate(async (path) => {
+      const rows = await (await caches.match(path)).json();
+      return [rows.length, rows[0]?.title];
+    }, catalog),
+    original,
+  );
+  console.log("Cached catalog survived empty, malformed and HTML responses");
   const badge = list.find((path) => path.startsWith("/assets/UI_TTR_Rank_"));
   assert(badge);
   const backup = "/assets/123-test_image.webp";
@@ -105,6 +136,7 @@ try {
   await btn.click();
   await p.locator(".installGuide").waitFor();
   await p.context().setOffline(true);
+  assert.deepEqual(await readCatalog(), original);
   await p.reload({ waitUntil: "domcontentloaded" });
   await p.locator(".prefBody").waitFor({ timeout: 9000 });
   console.log("Offline launch and install UI passed", list.length);

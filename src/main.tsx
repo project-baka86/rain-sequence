@@ -1,3 +1,4 @@
+import { validCatalog } from "../shared/catalogCheck";
 import { checkpoint } from "./WorkspaceSync";
 
 import { FlaskConical } from "lucide-react";
@@ -163,19 +164,7 @@ function App() {
     setCatalogError(false);
     try {
       const data = await request<Song[]>("songs");
-      if (
-        !Array.isArray(data) ||
-        !data.length ||
-        data.some(
-          (s) =>
-            !Number.isSafeInteger(s?.id) ||
-            typeof s.title !== "string" ||
-            typeof s.artist !== "string" ||
-            !Array.isArray(s.difficulties?.dx) ||
-            !Array.isArray(s.difficulties?.standard),
-        )
-      )
-        throw Error("曲库数据不完整");
+      if (!validCatalog(data)) throw Error("曲库数据不完整");
       load(data);
     } catch {
       setCatalogError(true);

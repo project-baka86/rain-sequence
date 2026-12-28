@@ -1,3 +1,9 @@
+const catalogPath = files.find(
+  (path) => path === "/api/songs" || path === "/api/songs.json",
+);
+async function usableCatalog(response) {
+  return response && validCatalog(await response.json().catch(() => null));
+}
 self.addEventListener("install", (e) =>
   e.waitUntil(
     (async () => {
@@ -8,6 +14,11 @@ self.addEventListener("install", (e) =>
             new Request(f, { cache: "reload", credentials: "same-origin" }),
         ),
       );
+      // Keep the current worker active if the replacement cannot start offline.
+      if (!(await usableCatalog(await c.match(catalogPath)))) {
+        await caches.delete(version);
+        throw Error("Incomplete offline catalog");
+      }
     })(),
   ),
 );
@@ -35,6 +46,9 @@ self.addEventListener("fetch", (e) => {
       try {
         const res = await fetch(r);
         if (!res.ok && hit) return hit;
+        if (path === catalogPath && !(await usableCatalog(res.clone()))) {
+          return hit || res;
+        }
         if (res.ok && !res.redirected && !u.search && path !== "/")
           await c.put(path, res.clone()).catch(() => {});
         return res;
