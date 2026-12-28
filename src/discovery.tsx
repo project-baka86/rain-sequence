@@ -44,13 +44,14 @@ export function SaveSong({ song }: { song: Song }) {
   );
 }
 const index = new WeakMap<Song, string[]>();
+export function matchesSongId(id: number, dx: boolean, term: string) {
+  return (
+    String(id) === term || (dx && id < 10000 && id + 10000 === Number(term))
+  );
+}
 function matchScore(s: Song, q: string) {
   if (!q) return 1;
-  if (
-    String(s.id) === q ||
-    (s.id < 10000 && s.id + 10000 === Number(q) && s.difficulties.dx.length)
-  )
-    return 6;
+  if (matchesSongId(s.id, s.difficulties.dx.length > 0, q)) return 6;
   if (!index.has(s))
     index.set(s, [s.title, ...(s.aliases || []), s.artist].map(normalize));
   const names = index.get(s)!;

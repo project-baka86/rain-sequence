@@ -27,6 +27,22 @@ try {
   const retry = p.getByRole("button", { name: "重试加载曲库" });
   await retry.waitFor();
   const search = p.getByLabel("搜索成绩");
+  await p.getByRole("button", { name: "最后一页" }).click();
+  for (const id of ["１５１６", "11516"]) {
+    await search.fill(id);
+    await p
+      .locator(".scoreRow")
+      .filter({ hasText: "Aegleseeker" })
+      .first()
+      .waitFor();
+  }
+  await p.getByRole("button", { name: "更多筛选" }).click();
+  await p.getByLabel("等级", { exact: true }).selectOption("14");
+  await p
+    .locator(".scoreRow")
+    .filter({ hasText: "Aegleseeker" })
+    .first()
+    .waitFor();
   await search.fill("Aegleseeker");
   await retry.click();
   await retry.waitFor();
@@ -39,6 +55,7 @@ try {
   assert.equal(await quick.inputValue(), "1516");
   await p.keyboard.press("Escape");
   assert.equal(await search.inputValue(), "Aegleseeker");
+  assert.equal(await p.getByLabel("等级", { exact: true }).inputValue(), "14");
   await p.goto(root + "/#train");
   await p.reload();
   await retry.waitFor();

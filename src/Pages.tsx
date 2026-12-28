@@ -65,7 +65,13 @@ import {
 } from "./ui";
 import type { Inspect, Details } from "./ui";
 import { Trend, Distribution } from "./Charts";
-import { SavedContext, SaveSong, SearchInput, searchSongs } from "./discovery";
+import {
+  SavedContext,
+  SaveSong,
+  SearchInput,
+  searchSongs,
+  matchesSongId,
+} from "./discovery";
 import {
   Breakdown,
   canPlay,
@@ -733,7 +739,7 @@ function ScoreList({
         ? initial
         : "",
     );
-  const f = useFilters(catalog, go);
+  const f = useFilters(catalog, go, p.scores);
   const { saved } = useContext(SavedContext);
   const rows = tab ? p.recent : p.scores;
   const filtered = useMemo(() => {
@@ -743,7 +749,10 @@ function ScoreList({
     );
     const result = rows.filter(
       (s) =>
-        (!term || matched.has(s.id) || normalize(s.title).includes(term)) &&
+        (!term ||
+          matched.has(s.id) ||
+          matchesSongId(s.id, s.type === "dx", term) ||
+          normalize(s.title).includes(term)) &&
         f.score(s) &&
         (!f.v.saved || saved.includes(s.id) === (f.v.saved === "已收藏")) &&
         (!f.v.preview || canPlay(s) === (f.v.preview === "可预览")) &&

@@ -49,7 +49,11 @@ const range = (x: number | undefined, min: string, max: string) =>
   (x !== undefined && (!min || x >= +min) && (!max || x <= +max));
 const award = (key: string, code: string) =>
   !key || (key === "none" ? !code : key === "any" ? !!code : key === code);
-export function useFilters(catalog: Song[], go: (n: number) => void) {
+export function useFilters(
+  catalog: Song[],
+  go: (n: number) => void,
+  scores?: Score[],
+) {
   const [v, set] = useState(blank);
   const options = useMemo(() => {
     const charts = catalog.flatMap((s) => [
@@ -58,9 +62,12 @@ export function useFilters(catalog: Song[], go: (n: number) => void) {
     ]);
     return {
       genres: [...new Set(catalog.map(genre))].sort(),
-      levels: [...new Set(charts.map((d) => d.level))].sort(
-        (a, b) => parseInt(b) - parseInt(a) || b.length - a.length,
-      ),
+      levels: [
+        ...new Set([
+          ...charts.map((d) => d.level),
+          ...(scores?.map((s) => s.level).filter(Boolean) ?? []),
+        ]),
+      ].sort((a, b) => parseInt(b) - parseInt(a) || b.length - a.length),
       versions: [
         ...new Set(
           charts
@@ -70,7 +77,7 @@ export function useFilters(catalog: Song[], go: (n: number) => void) {
       ],
       songs: new Map(catalog.map((s) => [s.id, s])),
     };
-  }, [catalog]);
+  }, [catalog, scores]);
   return useMemo(() => {
     function song(s?: Song) {
       return (
