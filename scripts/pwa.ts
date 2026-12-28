@@ -1,4 +1,4 @@
-import { validCatalog } from "../shared/catalogCheck.ts";
+import { validCatalog, validDemo } from "../shared/catalogCheck.ts";
 import { artworkPath } from "../shared/artCache.ts";
 import { readdirSync, writeFileSync, readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
@@ -34,6 +34,7 @@ for (const uri of urls)
   if (!uri.startsWith("/api/") || preview)
     hash.update(readFileSync(dir + (uri === "/" ? "/index.html" : uri)));
 const body =
+  `const validDemo=${validDemo};\n` +
   `const validCatalog=${validCatalog};\n` +
   `const artworkPath=${artworkPath};\n` +
   readFileSync("scripts/worker.js", "utf8");

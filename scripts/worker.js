@@ -1,8 +1,16 @@
-const catalogPath = files.find(
-  (path) => path === "/api/songs" || path === "/api/songs.json",
-);
-async function usableCatalog(response) {
-  return response && validCatalog(await response.json().catch(() => null));
+const checks = new Map();
+for (const path of files) {
+  if (path === "/api/songs" || path === "/api/songs.json")
+    checks.set(path, validCatalog);
+  if (path === "/api/demo" || path === "/api/demo.json")
+    checks.set(path, validDemo);
+}
+async function usable(path, response) {
+  return (
+    response &&
+    !response.redirected &&
+    checks.get(path)(await response.json().catch(() => null))
+  );
 }
 self.addEventListener("install", (e) =>
   e.waitUntil(
@@ -15,9 +23,11 @@ self.addEventListener("install", (e) =>
         ),
       );
       // Keep the current worker active if the replacement cannot start offline.
-      if (!(await usableCatalog(await c.match(catalogPath)))) {
-        await caches.delete(version);
-        throw Error("Incomplete offline catalog");
+      for (const path of checks.keys()) {
+        if (!(await usable(path, await c.match(path)))) {
+          await caches.delete(version);
+          throw Error("Invalid offline data: " + path);
+        }
       }
     })(),
   ),
@@ -46,8 +56,8 @@ self.addEventListener("fetch", (e) => {
       try {
         const res = await fetch(r);
         if (!res.ok && hit) return hit;
-        if (path === catalogPath && !(await usableCatalog(res.clone()))) {
-          return hit || res;
+        if (checks.has(path) && !(await usable(path, res.clone()))) {
+          return hit || Response.error();
         }
         if (res.ok && !res.redirected && !u.search && path !== "/")
           await c.put(path, res.clone()).catch(() => {});

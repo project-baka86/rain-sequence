@@ -1,3 +1,4 @@
+import { validDemo } from "../shared/catalogCheck";
 import { usePrefs } from "./preferences";
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
@@ -60,6 +61,8 @@ export async function request<T>(
   });
   const json = await res.json().catch(() => ({ error: "服务暂时无法访问。" }));
   if (!res.ok || json?.error) throw Error(json?.error || "请求失败");
+  if (path === "demo" && !validDemo(json))
+    throw Error("示例成绩不完整，请重新加载。");
   if (showcase && path === "demo") {
     const p = json as import("../shared/model").Profile;
     const delta = Date.now() - Date.parse(p.updated);

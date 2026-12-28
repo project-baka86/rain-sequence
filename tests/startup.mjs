@@ -14,7 +14,15 @@ try {
   assert(
     !requests.some((path) => /^\/api\/(demo|songs|aliases|config)$/.test(path)),
   );
+  await auth.route(
+    /\/api\/demo(?:\.json)?$/,
+    (r) => r.fulfill({ json: { source: "demo", scores: [] } }),
+    { times: 1 },
+  );
   await auth.locator(".authReturn").click();
+  await auth
+    .getByRole("button", { name: "重新加载", exact: true })
+    .click({ timeout: 10000 });
   await auth.locator(".idPlate").waitFor();
   await auth.locator("body").press("Control+k");
   await auth.getByRole("combobox", { name: "快速搜索" }).waitFor();
