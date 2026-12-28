@@ -1,6 +1,6 @@
 import { useState, useMemo } from "react";
 import { Shuffle, Play, ChevronRight } from "lucide-react";
-import { type Row, draw, noteStats, sheets } from "../shared/lab";
+import { type Row, redraw, noteStats, sheets } from "../shared/lab";
 import {
   normalize,
   rating,
@@ -109,30 +109,45 @@ export function Roulette({ p, catalog, inspect, initial }: ToolProps) {
     [diff, d] = useState(color ? String("绿黄红紫白".indexOf(color)) : ""),
     [mode, m] = useState(""),
     [size, count] = useState(command.includes("挑战") ? 4 : 1),
-    [seed, roll] = useState(() => Math.random());
-  const scores = new Map(p.scores.map((s) => [scoreKey(s), s]));
-  const choices = pool.filter(
-    (r) =>
-      (!level || r.chart.level === level) &&
-      (!kind || kind === r.type) &&
-      (!diff || +diff === r.index) &&
-      (!mode ||
-        (mode === "unplayed"
-          ? !scores.has(scoreKey(r))
-          : mode === "preview"
-            ? canPlay(r)
-            : scores.has(scoreKey(r)) &&
-              scores.get(scoreKey(r))!.achievement < 100)),
+    [seed, roll] = useState(() => Math.random()),
+    [previous, remember] = useState(() => new Set<number>());
+  const scores = useMemo(
+    () => new Map(p.scores.map((s) => [scoreKey(s), s])),
+    [p.scores],
   );
-  let state = Math.floor(seed * 2147483646) + 1;
-  const results = draw(
-    choices,
-    size,
-    () => (state = (state * 16807) % 2147483647) / 2147483647,
+  const choices = useMemo(
+    () =>
+      pool.filter(
+        (r) =>
+          (!level || r.chart.level === level) &&
+          (!kind || kind === r.type) &&
+          (!diff || +diff === r.index) &&
+          (!mode ||
+            (mode === "unplayed"
+              ? !scores.has(scoreKey(r))
+              : mode === "preview"
+                ? canPlay(r)
+                : scores.has(scoreKey(r)) &&
+                  scores.get(scoreKey(r))!.achievement < 100)),
+      ),
+    [pool, scores, level, kind, diff, mode],
   );
+  const songCount = useMemo(
+    () => new Set(choices.map((r) => r.id)).size,
+    [choices],
+  );
+  const results = useMemo(() => {
+    let state = Math.floor(seed * 2147483646) + 1;
+    return redraw(
+      choices,
+      size,
+      previous,
+      () => (state = (state * 16807) % 2147483647) / 2147483647,
+    );
+  }, [seed, choices, size, previous]);
   return (
     <div className="plus">
-      <div className="labFields">
+      <div className="labFields" onChange={() => remember(new Set())}>
         <select
           aria-label="选曲等级"
           value={level}
@@ -179,13 +194,23 @@ export function Roulette({ p, catalog, inspect, initial }: ToolProps) {
         </select>
       </div>
       {[1, 3, 4].map((n) => (
-        <button key={n} aria-pressed={size === n} onClick={() => count(n)}>
+        <button
+          key={n}
+          aria-pressed={size === n}
+          onClick={() => {
+            if (size !== n) {
+              count(n);
+              remember(new Set());
+            }
+          }}
+        >
           {n === 4 ? "四曲挑战" : n + " 首"}
         </button>
       ))}
       {(level || kind || diff || mode) && (
         <button
           onClick={() => {
+            remember(new Set());
             l("");
             k("");
             d("");
@@ -195,12 +220,22 @@ export function Roulette({ p, catalog, inspect, initial }: ToolProps) {
           清空条件
         </button>
       )}
-      <button disabled={!choices.length} onClick={() => roll(Math.random())}>
+      <button
+        disabled={!choices.length}
+        onClick={() => {
+          remember(new Set(results.map((r) => r.id)));
+          roll(Math.random());
+        }}
+      >
         <Shuffle size={16} />
         　重新抽取
       </button>
-      <p>
-        符合条件的谱面共 {choices.length} 张 · 同曲不重复
+      <p role="status">
+        符合条件的曲目 {songCount} 首 · 谱面 {choices.length} 张 · 同曲不重复
+        {previous.size > 0 &&
+          results.length === size &&
+          results.some((r) => previous.has(r.id)) &&
+          " · 新曲目不足，已用上组曲目补齐"}
         {results.length < size && " · 可选曲目不足，请放宽条件"}
       </p>
       {results.map((r) => (

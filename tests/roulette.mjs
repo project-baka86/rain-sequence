@@ -24,6 +24,12 @@ try {
   assert.equal(await page.getByLabel("选曲难度").inputValue(), "3");
   for (const text of await songs.locator("small").allInnerTexts())
     assert.match(text, /DX · Master 14\+/);
+  const titles = () => songs.locator("b").allTextContents();
+  for (let i = 0; i < 3; i++) {
+    const before = await titles();
+    await button("重新抽取").click();
+    assert.equal(new Set([...before, ...(await titles())]).size, 8);
+  }
   await run("来个标准绿99");
   await page.getByText(/可选曲目不足/).waitFor();
   assert.equal(await page.getByLabel("选曲等级").inputValue(), "99");

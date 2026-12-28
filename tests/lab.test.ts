@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   noteStats,
   draw,
+  redraw,
   sheets,
   resolveRoute,
   period,
@@ -54,4 +55,20 @@ test("跨年周报从本地周一零点起，月报兼容闰日", () => {
     difficulty: "",
     all: true,
   });
+});
+
+test("重抽优先换歌，曲目不足时只补齐缺口，且同曲不同谱不重复", () => {
+  const pool = sheets(songs);
+  const ids = Array.from(new Set(pool.map((r) => r.id))).slice(0, 8);
+  const last = new Set(ids.slice(0, 4));
+  for (const n of [8, 6, 4, 2, 0]) {
+    const eligible = pool.filter((r) => ids.slice(0, n).includes(r.id));
+    const result = redraw(eligible, 4, last, () => 0);
+    assert.equal(result.length, Math.min(n, 4));
+    assert.equal(new Set(result.map((r) => r.id)).size, result.length);
+    assert.equal(
+      result.filter((r) => !last.has(r.id)).length,
+      Math.max(n - 4, 0),
+    );
+  }
 });

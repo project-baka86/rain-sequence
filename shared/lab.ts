@@ -65,6 +65,28 @@ export function draw(pool: Row[], size: number, random = Math.random) {
   }
   return chosen;
 }
+// Prefer different songs even when the previous song has other eligible charts.
+export function redraw(
+  pool: Row[],
+  size: number,
+  previous: Set<number>,
+  random = Math.random,
+) {
+  if (!previous.size) return draw(pool, size, random);
+  const fresh = draw(
+    pool.filter((r) => !previous.has(r.id)),
+    size,
+    random,
+  );
+  if (fresh.length === size) return fresh;
+  return fresh.concat(
+    draw(
+      pool.filter((r) => previous.has(r.id)),
+      size - fresh.length,
+      random,
+    ),
+  );
+}
 export function resolveRoute(
   p: Profile,
   items: { key: string; target: number; fresh: boolean }[],
