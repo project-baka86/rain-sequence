@@ -18,7 +18,12 @@ try {
   await click("本地档案");
   const row = { id: 1516, type: "dx", level_index: 3, achievements: 100 };
   const rows = [
-    { ...row, play_time: "", upload_time: "2026-04-05T00:00:00Z" },
+    {
+      ...row,
+      play_count: 5,
+      play_time: "",
+      upload_time: "2026-04-05T00:00:00Z",
+    },
     row,
     { ...row, id: 834, type: "standard", level_index: 4, time: 0 },
   ];
@@ -38,6 +43,31 @@ try {
         el.getBoundingClientRect().right <= innerWidth,
     ),
   );
+  const dx = p.locator(".preview > div").filter({ hasText: "Aegleseeker" });
+  assert.match(await dx.innerText(), /DX · #1516/);
+  assert.match(await dx.innerText(), /游玩 5 次/);
+  assert.match(await dx.innerText(), /上传时间/);
+  assert.match(await dx.innerText(), /100.0000%/);
+  const sd = p.locator(".preview > div").filter({ hasText: "#834" });
+  assert.match(await sd.innerText(), /SD · #834/);
+  assert.match(await sd.innerText(), /未提供时间/);
+  for (const width of [320, 390, 1024]) {
+    await p.setViewportSize({ width, height: 760 });
+    assert.ok(
+      await p
+        .locator(".preview")
+        .evaluate(
+          (el) =>
+            el.scrollWidth <= el.clientWidth &&
+            [...el.children].every(
+              (row) =>
+                row.querySelector("b").getBoundingClientRect().right <=
+                row.querySelector(".importAch").getBoundingClientRect().left,
+            ),
+        ),
+    );
+  }
+  await p.setViewportSize({ width: 320, height: 720 });
   await click("重选");
   await click("AstroDX");
   await input.setInputFiles("public/adx-example.json");

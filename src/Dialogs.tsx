@@ -1,6 +1,6 @@
 import { stampLabels } from "../shared/scoreTime";
 import { coachStorageKey } from "./PracticeRoute";
-import { stamp } from "../shared/uploads";
+import { scoreTimestamp, stamp } from "../shared/uploads";
 import { Access, useLinks, Connections } from "./access";
 
 import { useState, useRef } from "react";
@@ -305,8 +305,13 @@ export function Upload({
             {preview.items.map((s) => (
               <div key={s.id + s.type + s.index}>
                 <b>{s.title}</b>
-                <Level s={s} />
-                <span>{s.achievement.toFixed(4)}%</span>
+                <span className="importAch">{s.achievement.toFixed(4)}%</span>
+                <span className="importChart">
+                  <Level s={s} />
+                  {s.type === "dx" ? "DX" : "SD"} · #{s.id}
+                  {s.playCount != null && <span>游玩 {s.playCount} 次</span>}
+                </span>
+                <small>{scoreTimestamp(s)}</small>
               </div>
             ))}
           </div>

@@ -902,7 +902,6 @@ footer span {
 .pager,
 .queryModes,
 .fileInfo,
-.preview > div,
 .snack {
   display: flex;
   align-items: center;
@@ -1065,12 +1064,35 @@ dialog::backdrop {
   color: var(--accent);
 }
 .preview > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px 10px;
   font-size: 13px;
   padding: 9px 0;
   border-bottom: 1px solid var(--line);
 }
 .preview b {
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+}
+.preview .importAch {
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  color: var(--deep);
+}
+.preview .importChart,
+.preview > div > small {
+  grid-column: 1/-1;
+  color: var(--sub);
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.preview .importChart {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
 }
 details {
   margin-top: 10px;
