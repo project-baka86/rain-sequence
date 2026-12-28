@@ -1,3 +1,4 @@
+import { attendance, localDay } from "../shared/career";
 import { period } from "../shared/lab";
 import { useState, useEffect } from "react";
 import { Modal, request, showcase } from "./ui";
@@ -279,21 +280,11 @@ function ReportBody({ p, catalog, mode }: ReportProps & { mode: string }) {
       live = false;
     };
   }, [p.source, start, end]);
-  const day = (x: Score) => new Date(x.time!).toLocaleDateString();
-  const times = new Map<string, Score>();
-  for (const s of [...p.recent, ...p.scores])
-    if (
-      s.time &&
-      !("timeSource" in s && s.timeSource === "upload") &&
-      Number.isFinite(Date.parse(s.time))
-    )
-      times.set(scoreKey(s) + s.time, s);
-  const rows = [...times.values()]
-    .filter((x) => {
-      const t = new Date(x.time!);
-      return t >= from && t < to;
-    })
-    .sort((a, b) => Date.parse(a.time!) - Date.parse(b.time!));
+  const { ordered } = attendance(p, [], today);
+  const rows = ordered.filter((x) => {
+    const t = new Date(x.time!);
+    return t >= from && t < to;
+  });
   const freq = new Map<string, number>();
   let mins = 0;
   rows.forEach((s, i) => {
@@ -306,7 +297,10 @@ function ReportBody({ p, catalog, mode }: ReportProps & { mode: string }) {
   const popular = [...freq].sort((a, b) => b[1] - a[1])[0];
   const dateOf = (d: string) =>
     new Date(/^\d{4}-\d{2}-\d{2}$/.test(d) ? d + "T00:00:00" : d);
-  const trend = p.trend
+  const validTrend = p.trend.filter(
+    (x) => dateOf(x.date) <= today && Number.isFinite(x.total) && x.total >= 0,
+  );
+  const trend = validTrend
     .filter((x) => {
       const t = dateOf(x.date);
       return t >= from && t < to;
@@ -318,7 +312,7 @@ function ReportBody({ p, catalog, mode }: ReportProps & { mode: string }) {
       ? label(from)
       : label(from) + " – " + label(new Date(+to - 1));
 
-  const sessions = new Set(rows.map(day)).size;
+  const sessions = new Set(rows.map((x) => localDay(new Date(x.time!)))).size;
   const ap = rows.filter((s) => s.fc.startsWith("ap")).length;
   const summary = [
     mode === "年度报告"
@@ -360,10 +354,10 @@ function ReportBody({ p, catalog, mode }: ReportProps & { mode: string }) {
           {[
             ...new Set([
               today.getFullYear(),
-              ...p.trend
+              ...validTrend
                 .map((x) => dateOf(x.date).getFullYear())
                 .filter(Number.isFinite),
-              ...[...times.values()].map((x) =>
+              ...ordered.map((x) =>
                 new Date(x.time!).getFullYear(),
               ),
             ]),
@@ -381,7 +375,7 @@ function ReportBody({ p, catalog, mode }: ReportProps & { mode: string }) {
       </section>
       <p>
         上传增量按保留批次的上传日期统计，首次建档从 0
-        起算。游玩统计仅使用当前档案带时间的成绩与近期记录，排除仅有上传时间的成绩，同谱同时间去重。超过
+        起算。游玩统计仅使用当前档案带时间的成绩与近期记录，排除上传时间与未来记录，同谱同一时刻去重。来源未标明的旧记录可能含同步时间。超过
         30 分钟的间隔不计入时长，缺少完整记录时仅供参考。
       </p>
       {waiting && <p role="status">正在汇总本期上传记录…</p>}
@@ -401,7 +395,7 @@ function ReportBody({ p, catalog, mode }: ReportProps & { mode: string }) {
         .reverse()
         .map((s, i) => (
           <p key={i}>
-            {stamp(s.time!)} · {s.title} · {s.achievement.toFixed(4)}%
+            {scoreTimestamp(s)} · {s.title} · {s.achievement.toFixed(4)}%
           </p>
         ))}
     </>

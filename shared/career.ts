@@ -24,8 +24,8 @@ export type Milestone = {
 type Timed = Score & { timeSource?: string };
 const pointTime = (d: string) =>
   Date.parse(/^\d{4}-\d\d-\d\d$/.test(d) ? d + "T00:00:00" : d);
-export function career(
-  p: Pick<Profile, "scores" | "recent" | "trend">,
+export function attendance(
+  p: Pick<Profile, "scores" | "recent">,
   extra: Score[] = [],
   now = new Date(),
 ) {
@@ -48,6 +48,15 @@ export function career(
   const ordered = [...plays.values()].sort(
     (a, b) => Date.parse(a.time!) - Date.parse(b.time!),
   );
+  return { ordered, skipped };
+}
+
+export function career(
+  p: Pick<Profile, "scores" | "recent" | "trend">,
+  extra: Score[] = [],
+  now = new Date(),
+) {
+  const { ordered, skipped } = attendance(p, extra, now);
   const days = new Map<string, Score[]>(),
     milestones: Milestone[] = [];
   const first = new Set<string>();

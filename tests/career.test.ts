@@ -60,3 +60,15 @@ test("Rating 只记录已观测到的突破，按日去重并忽略无效值", (
   assert.equal(data.milestones[0].date, "2025-02-02");
   assert.equal(data.days.size, 0);
 });
+test("同谱相同瞬间跨时区去重，优先近期实绩并排除未来成绩", () => {
+  const s = sample().scores[0];
+  const best = { ...s, time: "2025-05-01T10:00:00+08:00", fc: "app" };
+  const recent = { ...s, time: "2025-05-01T02:00:00Z", fc: "" };
+  const data = career({
+    scores: [best, { ...s, time: "2025-05-02T02:00:00Z" }],
+    recent: [recent],
+    trend: [],
+  }, [], new Date("2025-05-01T10:00:00Z"));
+  assert.deepEqual(data.ordered, [recent]);
+  assert.equal(data.skipped, 1);
+});
