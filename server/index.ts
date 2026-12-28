@@ -1,3 +1,4 @@
+import pkg from "../package.json" with { type: "json" };
 import { batch } from "../shared/uploads.ts";
 import { registerAccounts } from "./accounts.ts";
 import { registerOAuth } from "./oauth.ts";
@@ -83,7 +84,7 @@ function checkSource(s: string) {
 app.get("/healthz", (_req, res) => {
   store.check();
   accounts.check();
-  res.set("Cache-Control", "no-store").json({ ok: true });
+  res.set("Cache-Control", "no-store").json({ ok: true, version: pkg.version });
 });
 app.get("/api/config", (_req, res) =>
   res.json({

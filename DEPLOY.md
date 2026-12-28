@@ -22,7 +22,10 @@ docker compose logs --tail=50 app caddy
 
 ```sh
 curl -fsS https://mai.yourdomain.com/healthz
+curl -fsS -H 'Cache-Control: no-cache' https://mai.yourdomain.com/ | grep application-version
 ```
+
+从 2.0.0-preview.29 起，健康检查返回的 version 是运行中服务的包版本。将其与首页 application-version 和目标提交的 package.json 对照。也可以在「偏好设置 → 缓存与应用」点击「核对服务器版本」。版本号相同不能证明提交 SHA 相同。旧服务只返回 ok 时，仍须检查首页及部署日志。
 
 预期返回 `{"ok":true}`。用浏览器检查 /#register、/#login、/#scores、/#best 和 /#settings。先用测试账号把 public/example.json 上传到本地档案，检查上传记录、导出以及重新登录。邮箱验证与密码重置需单独配置，正式开放注册前建议在入口加注册频率和请求体限制，监控磁盘容量。
 

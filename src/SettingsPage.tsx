@@ -10,6 +10,7 @@ import {
   ChartNoAxesCombined,
   Disc3,
   HardDrive,
+  RefreshCw,
   ChevronRight,
   ArrowLeft,
   Search,
@@ -70,9 +71,54 @@ const groups = [
     "缓存与应用",
     "离线资源、安装与版本",
     HardDrive,
-    "曲绘 图片 清理 清除 PWA",
+    "曲绘 图片 清理 清除 PWA 核对 检查更新 服务端",
   ],
 ] as const;
+function VersionCheck() {
+  const [checking, setChecking] = useState(false);
+  const [result, setResult] = useState("");
+  async function check() {
+    setChecking(true);
+    setResult("正在核对服务器版本…");
+    try {
+      const response = await fetch("/healthz", {
+        cache: "no-store",
+        credentials: "omit",
+        redirect: "error",
+        signal: AbortSignal.timeout(8000),
+      });
+      if (!response.ok) throw Error();
+      const data = await response.json();
+      if (data?.ok !== true) throw Error();
+      if (
+        typeof data.version !== "string" ||
+        !/^\d+\.\d+\.\d+(?:-[a-zA-Z0-9.-]+)?$/.test(data.version)
+      )
+        setResult("服务正常，服务器未提供版本号。");
+      else if (data.version === import.meta.env.VITE_APP_VERSION)
+        setResult("当前页面与服务器版本一致。");
+      else
+        setResult(
+          "服务器版本为 " +
+            data.version +
+            "，与当前页面不同。请保存操作后刷新页面。",
+        );
+    } catch {
+      setResult("暂时无法核对版本，请检查网络后重试。");
+    } finally {
+      setChecking(false);
+    }
+  }
+  return (
+    <>
+      <button className="preference" disabled={checking} onClick={check}>
+        核对服务器版本
+        <RefreshCw size={17} />
+      </button>
+      {result && <p role="status">{result}</p>}
+    </>
+  );
+}
 function CacheInfo() {
   const [status, set] = useState("正在统计…"),
     [count, total] = useState(0),
@@ -168,6 +214,7 @@ function CacheInfo() {
         Quartz {import.meta.env.VITE_APP_VERSION} ·{" "}
         {showcase ? "静态预览" : "完整服务"}
       </p>
+      {!showcase && <VersionCheck />}
     </>
   );
 }

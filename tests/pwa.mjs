@@ -52,6 +52,26 @@ try {
   }, backup);
   await p.getByLabel("偏好设置").click();
   await p.getByRole("button", { name: "缓存与应用", exact: true }).click();
+  if (await p.getByText("完整服务", { exact: false }).count()) {
+    const check = p.getByRole("button", { name: "核对服务器版本" });
+    const health = await p.request.get(new URL("/healthz", p.url()).href);
+    assert.equal(health.headers()["cache-control"], "no-store");
+    assert.deepEqual(await health.json(), { ok: true, version });
+    await check.click();
+    await p.getByText("当前页面与服务器版本一致。").waitFor({ timeout: 5000 });
+    for (const [json, expected] of [
+      [{ ok: true }, "服务器未提供版本号"],
+      [{ ok: true, version: "2.0.0-preview.1" }, "与当前页面不同"],
+      [{ ok: false }, "暂时无法核对版本"],
+    ]) {
+      await p.route("**/healthz", (r) => r.fulfill({ json }), { times: 1 });
+      await check.click();
+      await p.getByText(expected, { exact: false }).waitFor({ timeout: 5000 });
+    }
+    await check.click();
+    await p.getByText("当前页面与服务器版本一致。").waitFor({ timeout: 5000 });
+    console.log("Version match, legacy server, mismatch and retry passed");
+  }
   const clear = p.getByRole("button", { name: "清除图片缓存" });
   await clear.click({ timeout: 6000 });
   await p
