@@ -145,6 +145,7 @@ function App() {
       return () => clearInterval(timer);
     }
   }, [prefs.accent]);
+  const [pendingArchive, restore] = useState<"local" | "adx">();
   const [profile, display] = useState<Profile>(),
     [source, choose] = useState<Source>(
       initial === "adx" || initial === "local"
@@ -306,24 +307,28 @@ function App() {
       window.removeEventListener("touchend", end);
     };
   }, [page, modal, detail, busy]);
-  function present(p: Profile, stay = false) {
+  function present(p: Profile, stay = false, fallback?: "local" | "adx") {
+    restore(fallback);
     if (p.source !== "demo") viewed.set(p.source, p);
     display(p);
     close();
     fail("");
     if (p.source === "adx" || p.source === "local")
       localStorage.setItem("archive", p.source);
-    else localStorage.removeItem("archive");
-    choose(p.source === "demo" ? (showcase ? "local" : "lxns") : p.source);
+    else if (!fallback) localStorage.removeItem("archive");
+    choose(
+      fallback ??
+        (p.source === "demo" ? (showcase ? "local" : "lxns") : p.source),
+    );
     if (!stay) go(0);
   }
-  async function demo(stay = false) {
+  async function demo(stay = false, fallback?: "local" | "adx") {
     const run = ++sequence.current;
     wait(false);
     fail("");
     try {
       const data = await request<Profile>("demo");
-      if (sequence.current === run) present(data, stay);
+      if (sequence.current === run) present(data, stay, fallback);
     } catch {
       if (sequence.current === run) fail("成绩加载失败，请检查网络后重试。");
     }
@@ -379,7 +384,7 @@ function App() {
         y = -1;
         void (
           source === "demo"
-            ? demo(true)
+            ? demo(true, pendingArchive)
             : lookup("", "", undefined, source, true)
         )
           .then(() => notify("成绩已刷新"))
@@ -392,7 +397,24 @@ function App() {
       window.removeEventListener("touchstart", begin);
       window.removeEventListener("touchend", refresh);
     };
-  }, [page, profile, modal, busy]);
+  }, [page, profile, modal, busy, pendingArchive]);
+  async function loadArchive(s: "local" | "adx") {
+    const pending = lookup("", "", undefined, s, true);
+    const run = sequence.current;
+    try {
+      await pending;
+    } catch (e) {
+      if (run !== sequence.current) return;
+      const missing = /暂无存档|还没有此档案/.test((e as Error).message);
+      if (missing) {
+        restore(undefined);
+        localStorage.removeItem("archive");
+        if (profile) notify((e as Error).message);
+      } else restore(s);
+      if (!profile) await demo(true, missing ? undefined : s);
+      else if (!missing) notify("档案仍无法读取，请稍后重试。");
+    }
+  }
   async function switchTo(s: Source | "demo") {
     if (s === "demo") return demo(page === 10);
     choose(s);
@@ -438,7 +460,7 @@ function App() {
                 : "授权失败，请检查应用配置",
         );
     } else if (initial === "adx" || initial === "local")
-      lookup("", "", undefined, initial, true).catch(() => demo(true));
+      void loadArchive(initial);
     else demo(true);
     void fetchCatalog();
     request<{ friendCode: boolean }>("config")
@@ -765,6 +787,18 @@ function App() {
                 )}
               </div>
             </div>
+            {pendingArchive && profile?.source === "demo" && (
+              <div className="catalogStatus" role="status">
+                {sources[pendingArchive]}暂时无法读取，当前显示示例数据。
+                <button
+                  className="textButton"
+                  disabled={busy}
+                  onClick={() => loadArchive(pendingArchive)}
+                >
+                  {busy ? "正在读取档案…" : "重新读取档案"}
+                </button>
+              </div>
+            )}
             {profile &&
               (catalogError || needsCatalog) &&
               modal !== "find" &&
@@ -774,7 +808,13 @@ function App() {
                 <div className="empty" role="alert">
                   <CircleAlert />
                   {error}
-                  <button className="textButton" onClick={() => demo(true)}>
+                  <button
+                    className="textButton"
+                    disabled={busy}
+                    onClick={() =>
+                      pendingArchive ? loadArchive(pendingArchive) : demo(true)
+                    }
+                  >
                     重新加载
                   </button>
                 </div>
