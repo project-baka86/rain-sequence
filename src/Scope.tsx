@@ -319,6 +319,8 @@ function Deck({
       return [];
     }
   });
+  const [removed, setRemoved] = useState<{ mark: Mark; index: number }[]>([]);
+  const lastRemoved = removed.at(-1);
   const [editing, edit] = useState<number | null>(null);
   const [draft, write] = useState("");
   const [message, tell] = useState("");
@@ -853,6 +855,21 @@ function Deck({
                 </form>
               )}
               {message && <p role="status">{message}</p>}
+              {lastRemoved && (
+                <button
+                  disabled={editing !== null}
+                  onClick={() => {
+                    const restored = marks.slice();
+                    restored.splice(lastRemoved.index, 0, lastRemoved.mark);
+                    if (update(restored)) {
+                      setRemoved(removed.slice(0, -1));
+                      tell("已恢复收藏。");
+                    }
+                  }}
+                >
+                  撤销移除（{removed.length}）
+                </button>
+              )}
               {marks.length > 0 && <strong>本机收藏 · {marks.length}</strong>}
               {marks.map((m, i) => (
                 <div className="drillMark" key={i}>
@@ -874,9 +891,12 @@ function Deck({
                   </button>
                   <button
                     aria-label="移除区间"
+                    disabled={editing !== null}
                     onClick={() => {
-                      if (update(marks.filter((_, j) => i !== j)))
-                        tell("已移除收藏。");
+                      if (update(marks.filter((_, j) => i !== j))) {
+                        setRemoved([...removed, { mark: m, index: i }]);
+                        tell("已移除收藏，刷新或切换主谱前可撤销。");
+                      }
                     }}
                   >
                     <Trash2 size={16} />

@@ -18,7 +18,7 @@ try {
   await page.route("https://raincore1115.github.io/**", (r) =>
     r.fulfill({
       body: r.request().url().includes("/simai/")
-        ? "&inote_5=(120){4}1,2,3,4,5,6,7,8,1,2,3,4,5h[1:1],E"
+        ? "&inote_4=(120){4}1,2,3,4,5,6,7,8,1,2,3,4,5h[1:1],E\n&inote_5=(120){4}1,2,3,4,5,6,7,8,1,2,3,4,5h[1:1],E"
         : "{}",
       headers: { "access-control-allow-origin": "*" },
     }),
@@ -75,8 +75,30 @@ try {
   assert.equal(await page.locator(".scrub input").inputValue(), "5");
   await click("定位到 B");
   assert.equal(await page.locator(".scrub input").inputValue(), "5.1");
+  await click("B 延后 0.1 秒");
+  await click("收藏区间");
+  await page.getByLabel("练习备注").fill("第二段");
+  assert.ok(
+    await page.getByRole("button", { name: "移除区间" }).first().isDisabled(),
+  );
+  await click("保存备注");
+  const marks = page.locator(".drillMark b");
+  await click("移除区间");
+  await click("移除区间");
+  await click("撤销移除（2）");
+  assert.deepEqual(await marks.allTextContents(), ["第二段"]);
+  await click("撤销移除（1）");
+  assert.deepEqual(await marks.allTextContents(), ["短切", "第二段"]);
+  await page.reload();
+  await page.locator(".drills summary").click();
+  assert.deepEqual(await marks.allTextContents(), ["短切", "第二段"]);
+  await click("移除区间");
+  await page.goto(page.url().replace("diff=5", "diff=4"));
+  await page.locator(".drills details:not([open]) summary").click();
+  assert.equal(await marks.count(), 0);
+  assert.equal(await page.getByRole("button", { name: /撤销移除/ }).count(), 0);
   console.log(
-    "320px drill controls, range guard, mark rename, recall and delete passed",
+    "320px drills, short loop, multi-undo, persistence and difficulty isolation passed",
   );
 } finally {
   await browser.close();
