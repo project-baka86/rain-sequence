@@ -93,13 +93,22 @@ export function SongRow({
 }
 export function Roulette({ p, catalog, inspect, initial }: ToolProps) {
   const pool = useMemo(() => sheets(catalog), [catalog]);
-  const [level, l] = useState(initial.match(/\d+\+?$/)?.[0] || ""),
+  const levels = useMemo(
+    () =>
+      [...new Set(pool.map((r) => r.chart.level))].sort(
+        (a, b) => parseInt(b) - parseInt(a) || b.length - a.length,
+      ),
+    [pool],
+  );
+  const command = normalize(initial);
+  const color = command.match(/[绿黄红紫白]/)?.[0];
+  const [level, l] = useState(command.match(/\d+\+?$/)?.[0] || ""),
     [kind, k] = useState(
-      /dx/i.test(initial) ? "dx" : /sd|标准/i.test(initial) ? "standard" : "",
+      command.includes("dx") ? "dx" : /sd|标准/.test(command) ? "standard" : "",
     ),
-    [diff, d] = useState(""),
+    [diff, d] = useState(color ? String("绿黄红紫白".indexOf(color)) : ""),
     [mode, m] = useState(""),
-    [size, count] = useState(initial.includes("挑战") ? 4 : 1),
+    [size, count] = useState(command.includes("挑战") ? 4 : 1),
     [seed, roll] = useState(() => Math.random());
   const scores = new Map(p.scores.map((s) => [scoreKey(s), s]));
   const choices = pool.filter(
@@ -130,11 +139,12 @@ export function Roulette({ p, catalog, inspect, initial }: ToolProps) {
           onChange={(e) => l(e.target.value)}
         >
           <option value="">全部等级</option>
-          {[...new Set(pool.map((r) => r.chart.level))]
-            .sort((a, b) => parseInt(b) - parseInt(a) || b.length - a.length)
-            .map((v) => (
-              <option key={v}>{v}</option>
-            ))}
+          {level && !levels.includes(level) && (
+            <option value={level}>无此等级（{level}）</option>
+          )}
+          {levels.map((v) => (
+            <option key={v}>{v}</option>
+          ))}
         </select>
         <select
           aria-label="选曲类型"
@@ -173,7 +183,19 @@ export function Roulette({ p, catalog, inspect, initial }: ToolProps) {
           {n === 4 ? "四曲挑战" : n + " 首"}
         </button>
       ))}
-      <button onClick={() => roll(Math.random())}>
+      {(level || kind || diff || mode) && (
+        <button
+          onClick={() => {
+            l("");
+            k("");
+            d("");
+            m("");
+          }}
+        >
+          清空条件
+        </button>
+      )}
+      <button disabled={!choices.length} onClick={() => roll(Math.random())}>
         <Shuffle size={16} />
         　重新抽取
       </button>
