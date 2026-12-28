@@ -81,3 +81,20 @@ test("上传记录 JSON 可重新导入，保留原始时间来源，不将批�
   assert.equal(preview.timeCounts?.missing, 1);
   assert.equal(preview.timeCounts?.play, 0);
 });
+test("无效日期不滚入下月，保留下一项有效时间与来源", () => {
+  for (const play_time of [
+    "2025-02-29",
+    "2026-04-31T18:00:00+08:00",
+    "2026/2/30 12:30",
+    "2026-02",
+    "2100-02-29T00:00:00Z",
+  ]) {
+    assert.equal(readScore({ ...base, play_time }).time, undefined);
+    const s = readScore({ ...base, play_time, upload_time: date });
+    assert.equal(s.timeSource, "upload");
+    assert.equal(s.time, date);
+  }
+  const leap = readScore({ ...base, play_time: "2024-02-29T23:30:00-05:00" });
+  assert.equal(leap.time, "2024-03-01T04:30:00.000Z");
+  assert.equal(leap.timeSource, "play");
+});

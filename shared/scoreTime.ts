@@ -34,6 +34,25 @@ const sources = [
   ["upload_time", "upload"],
 ] as const;
 
+// Validate the written day before Date.parse normalizes it or applies a zone offset.
+function calendarTime(value: string) {
+  if (/^\d{4}[-/]/.test(value)) {
+    const parts = /^(\d{4})([-/])(\d{1,2})\2(\d{1,2})(?!\d)/.exec(value);
+    if (!parts) return NaN;
+    const year = Number(parts[1]),
+      month = Number(parts[3]),
+      day = Number(parts[4]);
+    if (
+      month < 1 ||
+      month > 12 ||
+      day < 1 ||
+      day > new Date(Date.UTC(year, month, 0)).getUTCDate()
+    )
+      return NaN;
+  }
+  return Date.parse(value);
+}
+
 export function readStamp(row: Record<string, unknown>): Stamp {
   for (const [key, timeSource] of sources) {
     const raw = row[key];
@@ -47,7 +66,7 @@ export function readStamp(row: Record<string, unknown>): Stamp {
         ? Number(value)
         : /^[+-]?[\d.]+$/.test(value)
           ? NaN
-          : Date.parse(value);
+          : calendarTime(value);
     if (Number.isFinite(ms) && ms > 0)
       return { time: new Date(ms).toISOString(), timeSource };
   }
