@@ -58,6 +58,31 @@ try {
       () => document.documentElement.scrollWidth <= innerWidth + 1,
     ),
   );
+  const click = (name) =>
+    p.getByRole("button", { name, exact: true }).first().click();
+  await cursor.press("Home");
+  const panel = p.locator(".drills details");
+  if (!(await panel.evaluate((el) => el.open)))
+    await panel.locator("summary").click();
+  const target = p.getByLabel("目标小节");
+  const position = p.locator(".drillMeasures span");
+  assert.equal(await position.innerText(), "1 / 7");
+  await click("下一小节");
+  assert.equal(await cursor.inputValue(), "2");
+  await click("下一小节");
+  assert.ok(Math.abs(Number(await cursor.inputValue()) - 10 / 3) < 0.01);
+  await click("上一小节");
+  assert.equal(await cursor.inputValue(), "2");
+  await target.fill("8");
+  await target.press("Enter");
+  await p.getByText(/请输入 1 到 7/).waitFor();
+  assert.equal(await cursor.inputValue(), "2");
+  await target.fill("7");
+  await target.press("Enter");
+  assert.equal(await position.innerText(), "7 / 7");
+  assert.ok(await p.getByRole("button", { name: "下一小节" }).isDisabled());
+  assert.ok(+(await cursor.inputValue()) < +(await cursor.getAttribute("max")));
+  assert.ok(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth));
   console.log(
     "320px BPM change, toggle, peak slow loop and restoration passed",
   );

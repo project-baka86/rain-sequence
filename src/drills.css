@@ -65,6 +65,10 @@
   text-align: center;
   gap: 16px;
 }
+.drillMeasures {
+  gap: 4px;
+  color: var(--ink);
+}
 .drillFrames time {
   font-weight: 750;
   font-size: 15px;

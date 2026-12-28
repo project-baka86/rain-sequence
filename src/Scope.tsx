@@ -419,6 +419,22 @@ function Deck({
       sound.pause();
     };
   }, [playing, failed, rate, track, looping, a, b]);
+  // Beat 4 starts measure 1. The engine's final boundary is the end of playback.
+  const lastMeasure = track.chart.measures - 1;
+  const currentMeasure = Math.max(
+    0,
+    Math.min(lastMeasure, Math.floor(track.beat(time) / 4 + 1e-8)),
+  );
+  function jumpMeasure(target: number) {
+    if (!Number.isInteger(target) || target < 1 || target > lastMeasure) {
+      tell("请输入 1 到 " + lastMeasure + " 之间的整数小节。");
+      return;
+    }
+    tell("");
+    bar(target);
+    repeat(false);
+    seek(track.secondsAt(target * 4));
+  }
   const high = Math.max(...track.density);
   const span = track.duration / track.density.length;
   const index = Math.min(track.density.length - 1, Math.floor(time / span));
@@ -772,36 +788,40 @@ function Deck({
                   循环最密段
                 </button>
               </div>
+              <div className="drillFrames drillMeasures">
+                <button
+                  disabled={currentMeasure <= 1}
+                  onClick={() => jumpMeasure(currentMeasure - 1)}
+                >
+                  上一小节
+                </button>
+                <span>
+                  {currentMeasure || "前奏"} / {lastMeasure}
+                </span>
+                <button
+                  disabled={currentMeasure >= lastMeasure}
+                  onClick={() => jumpMeasure(currentMeasure + 1)}
+                >
+                  下一小节
+                </button>
+              </div>
               <div className="drillJump">
                 <input
                   aria-label="目标小节"
                   type="number"
+                  inputMode="numeric"
                   min="1"
-                  max={track.chart.measures}
+                  max={lastMeasure}
                   value={measure || ""}
                   onChange={(e) => bar(+e.target.value)}
-                />
-                <button
-                  onClick={() => {
-                    if (
-                      !Number.isInteger(measure) ||
-                      measure < 1 ||
-                      measure > track.chart.measures
-                    ) {
-                      tell(
-                        "请输入 1 到 " +
-                          track.chart.measures +
-                          " 之间的整数小节。",
-                      );
-                      return;
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      jumpMeasure(measure);
                     }
-                    tell("");
-                    repeat(false);
-                    seek(track.secondsAt(measure * 4));
                   }}
-                >
-                  跳至小节
-                </button>
+                />
+                <button onClick={() => jumpMeasure(measure)}>跳至小节</button>
                 <button
                   onClick={() => {
                     edit(-1);
