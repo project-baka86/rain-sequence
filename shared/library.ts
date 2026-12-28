@@ -152,7 +152,9 @@ export function createLibrary(songs: Song[], newVersion: number) {
     return stats.perfectCount === 0 ? "app" : "ap";
   }
   function award(raw: unknown, allowed: string[]) {
-    const value = String(raw ?? "")
+    if (raw != null && typeof raw !== "string")
+      throw new InputError("FC 或 FS 标记无效");
+    const value = (raw ?? "")
       .toLowerCase()
       .replace("fdx", "fsd")
       .replace("+", "p");
@@ -182,9 +184,10 @@ export function createLibrary(songs: Song[], newVersion: number) {
         fs: ["", "fs", "fsp", "fsd", "fsdp", "sync"][num(row.syncStatus)] ?? "",
       };
     }
-    const { name, type: hint } = marker(
-      String(row.song_name ?? row.title ?? ""),
-    );
+    const title = row.song_name ?? row.title ?? "";
+    if (typeof title !== "string" && typeof title !== "number")
+      throw new InputError("曲名格式无效");
+    const { name, type: hint } = marker(String(title));
     const index = num(row.level_index ?? row.index);
     const value = num(
       row.achievements ?? row.achievement ?? row.achievementRate,
@@ -194,7 +197,9 @@ export function createLibrary(songs: Song[], newVersion: number) {
     if (!(value >= 0 && value <= 101))
       throw new InputError("达成率应在 0 至 101 之间");
     let id = num(row.song_id ?? row.id);
-    const tag = String(row.type ?? hint ?? "").toLowerCase();
+    if (row.type != null && typeof row.type !== "string")
+      throw new InputError("谱面类型无效");
+    const tag = (row.type ?? hint ?? "").toLowerCase();
     if (tag && !["dx", "sd", "standard", "st"].includes(tag))
       throw new InputError("谱面类型无效");
     if (

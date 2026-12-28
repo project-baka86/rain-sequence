@@ -109,3 +109,24 @@ test("跳过原因覆盖全部记录，示例保留展开后序号且最多六�
     { reason: "难度无效", count: 1 },
   ]);
 });
+test("异常曲名、谱面类型和徽章仅跳过该条，不能覆盖有效成绩", async () => {
+  const valid = { id: 1516, type: "dx", level_index: 3, achievements: 99 };
+  const malformed = [
+    { title: { toString: null } },
+    { type: ["dx"] },
+    { fc: ["app"] },
+    { fs: ["fsdp"] },
+  ].map((bad) => ({ ...valid, achievements: 101, ...bad }));
+  const { scores, preview } = await parseImport(
+    Buffer.from(JSON.stringify([...malformed, valid])),
+  );
+  assert.equal(preview.skipped, 4);
+  assert.equal(preview.duplicates, 0);
+  assert.equal(scores[0].achievement, 99);
+  assert.equal(scores[0].fc, "");
+  assert.equal(scores[0].fs, "");
+  await assert.rejects(
+    parseImport(Buffer.from(JSON.stringify(malformed))),
+    /没有可导入的成绩。第 1 条 · 1516 · 曲名格式无效/,
+  );
+});
