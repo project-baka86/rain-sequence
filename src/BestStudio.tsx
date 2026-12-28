@@ -252,7 +252,7 @@ function paint(
     850,
     accent,
   );
-  text("maiPulse", 1140, 130, 67, 370, accent, 800);
+  text("Quartz", 1140, 130, 67, 370, accent, 800);
   text("BEST   /   50", 1143, 168, 26, 345, muted);
   text("DX RATING", 1640, 108, 31, 380, muted);
   text(String(p.rating), 1640, 177, 75, 420, ink, 800);
@@ -339,7 +339,7 @@ function paint(
   band(false);
   band(true);
   rect(48, layout.height - 77, 2144, 48, 18, panel);
-  text("maiPulse   /   BEST 50", 75, layout.height - 44, 24, 730, accent);
+  text("Quartz   /   BEST 50", 75, layout.height - 44, 24, 730, accent);
   text(
     "B35   " + p.oldTotal + "    +    B15   " + p.newTotal,
     1640,
@@ -496,7 +496,7 @@ export function BestStudio({ p }: { p: Profile }) {
           return;
         }
         const link = document.createElement("a");
-        link.download = "maiPulse-B50.png";
+        link.download = "Quartz-B50.png";
         link.href = URL.createObjectURL(blob);
         link.click();
         setTimeout(() => URL.revokeObjectURL(link.href), 30000);

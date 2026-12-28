@@ -54,7 +54,7 @@ function PublicProfile({ token }: { token: string }) {
       className="plus"
       style={{ maxWidth: 780, margin: "24px auto", padding: "0 14px" }}
     >
-      <a href="#overview">返回 maiPulse</a>
+      <a href="#overview">返回 Quartz</a>
       {error ? (
         <p role="alert">{error}</p>
       ) : !space ? (
@@ -62,7 +62,7 @@ function PublicProfile({ token }: { token: string }) {
       ) : (
         <>
           <section className="card">
-            <small>maiPulse　/　个人空间</small>
+            <small>Quartz　/　个人空间</small>
             <h1 style={{ color: "var(--ink)", lineHeight: 1.3 }}>
               {space.name}
             </h1>

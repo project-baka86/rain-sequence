@@ -11,6 +11,7 @@ try {
     console.error(e);
     process.exitCode = 1;
   });
+  await p.route("https://**/*", (r) => r.abort());
   await p.goto((process.env.APP || "http://localhost:3108") + "/#best");
   for (const text of [
     "底力分析",
@@ -39,6 +40,7 @@ try {
   const wait = p.waitForEvent("download", { timeout: 25000 });
   await click("导出高清 PNG");
   const d = await wait;
+  assert.equal(d.suggestedFilename(), "Quartz-B50.png");
   const buf = await (await import("node:fs/promises")).readFile(await d.path());
   assert.equal(buf.readUInt32BE(16), 2240);
   assert.equal(buf.readUInt32BE(20), 2370);

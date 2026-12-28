@@ -280,4 +280,4 @@ else {
   app.use(vite.middlewares);
 }
 const port = Number(process.env.PORT || 3000);
-app.listen(port, "0.0.0.0", () => console.log("maiPulse on port " + port));
+app.listen(port, "0.0.0.0", () => console.log("Quartz on port " + port));

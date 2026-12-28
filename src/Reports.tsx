@@ -8,11 +8,20 @@ import { scoreTimestamp, stamp } from "../shared/uploads";
 import { suggestions } from "../shared/insights";
 import type { Song } from "../shared/model";
 export const viewed = new Map<string, Profile>();
-function download(c: HTMLCanvasElement, file: string) {
+async function download(c: HTMLCanvasElement, file: string) {
+  const blob = await new Promise<Blob | null>((resolve) =>
+    c.toBlob(resolve, "image/png"),
+  );
+  if (!blob) throw Error("PNG encoding failed");
   const a = document.createElement("a");
   a.download = file + ".png";
-  a.href = c.toDataURL("image/png");
-  a.click();
+  const url = URL.createObjectURL(blob);
+  a.href = url;
+  try {
+    a.click();
+  } finally {
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+  }
 }
 function canvas(w: number, h: number, night: boolean) {
   const c = document.createElement("canvas");
@@ -334,14 +343,25 @@ function ReportBody({ p, catalog, mode }: ReportProps & { mode: string }) {
   if (trend.length >= 2)
     summary.push("Rating " + trend[0].total + " → " + trend.at(-1)!.total);
   if (change) summary.push(change);
-  function save() {
-    const { c, ctx } = canvas(1200, 1400, true),
-      text = pen(ctx, true);
-    text("maiPulse  /  " + mode, 90, 155, 62, 990);
-    text(p.name, 90, 320, 86, 990);
-    summary.forEach((x, i) => text(x, 90, 510 + i * 118, 49, 1010));
-    text("基于当前档案可见记录", 90, 1320, 34, 960);
-    download(c, mode);
+  const [exporting, setExporting] = useState(false);
+  const [failed, setFailed] = useState(false);
+  async function save() {
+    if (exporting || waiting) return;
+    setExporting(true);
+    setFailed(false);
+    try {
+      const { c, ctx } = canvas(1200, 1400, true),
+        text = pen(ctx, true);
+      text("Quartz  /  " + mode, 90, 155, 62, 990);
+      text(p.name, 90, 320, 86, 990);
+      summary.forEach((x, i) => text(x, 90, 510 + i * 118, 49, 1010));
+      text("基于当前档案可见记录", 90, 1320, 34, 960);
+      await download(c, "Quartz-" + mode + "-" + localDay(from));
+    } catch {
+      setFailed(true);
+    } finally {
+      setExporting(false);
+    }
   }
   return (
     <>
@@ -357,9 +377,7 @@ function ReportBody({ p, catalog, mode }: ReportProps & { mode: string }) {
               ...validTrend
                 .map((x) => dateOf(x.date).getFullYear())
                 .filter(Number.isFinite),
-              ...ordered.map((x) =>
-                new Date(x.time!).getFullYear(),
-              ),
+              ...ordered.map((x) => new Date(x.time!).getFullYear()),
             ]),
           ]
             .sort((a, b) => b - a)
@@ -379,8 +397,9 @@ function ReportBody({ p, catalog, mode }: ReportProps & { mode: string }) {
         30 分钟的间隔不计入时长，缺少完整记录时仅供参考。
       </p>
       {waiting && <p role="status">正在汇总本期上传记录…</p>}
-      <button disabled={waiting} onClick={save}>
-        导出报告 PNG
+      {failed && <p role="alert">报告导出失败，请重试。</p>}
+      <button disabled={waiting || exporting} onClick={save}>
+        {exporting ? "正在生成报告…" : "导出报告 PNG"}
       </button>
       <h3>今日推荐练习</h3>
       {suggestions(p, catalog)

@@ -306,7 +306,7 @@ DELETE FROM sessions WHERE account IN (SELECT id FROM member WHERE blocked=1);`)
           body: JSON.stringify({
             from: env.MAIL_FROM,
             to: [email],
-            subject: "maiPulse " + (u ? "邮箱验证" : "找回密码"),
+            subject: "Quartz " + (u ? "邮箱验证" : "找回密码"),
             text: "验证码 " + code + " ，10 分钟内有效。请勿分享。",
           }),
           signal: AbortSignal.timeout(10000),

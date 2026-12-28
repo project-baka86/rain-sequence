@@ -1,4 +1,5 @@
 import { chromium } from "playwright-core";
+import { readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 
 const browser = await chromium.launch({
@@ -40,6 +41,22 @@ try {
   await dialog.getByRole("button", { name: "年度报告", exact: true }).click();
   assert.deepEqual(await dialog.locator("option").allTextContents(), ["2025"]);
   assert(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth));
+  await p.evaluate(() => {
+    const original = HTMLCanvasElement.prototype.toBlob;
+    HTMLCanvasElement.prototype.toBlob = function (callback) {
+      HTMLCanvasElement.prototype.toBlob = original;
+      callback(null);
+    };
+  });
+  const save = dialog.getByText("导出报告 PNG");
+  await save.click();
+  await dialog.getByText("报告导出失败，请重试。").waitFor();
+  const [file] = await Promise.all([p.waitForEvent("download"), save.click()]);
+  assert.equal(file.suggestedFilename(), "Quartz-年度报告-2025-01-01.png");
+  const bytes = await readFile(await file.path());
+  assert.equal(bytes.readUInt32BE(16), 1200);
+  assert.equal(bytes.readUInt32BE(20), 1400);
+  assert.equal(await dialog.getByRole("alert").count(), 0);
   console.log(
     "320px report: time zones, future dates, recent FC and years passed",
   );
