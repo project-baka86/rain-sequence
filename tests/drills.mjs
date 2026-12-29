@@ -37,6 +37,10 @@ try {
   await click("A 延后 0.1 秒");
   await click("收藏区间");
   await page.getByLabel("练习备注").fill("左手");
+  assert.ok(await page.getByRole("button", { name: "收藏区间" }).isDisabled());
+  await click("A 延后 0.1 秒");
+  assert.match(await page.locator(".drillEdit").innerText(), /0:00.10/);
+  assert.equal(await page.getByLabel("练习备注").inputValue(), "左手");
   await click("保存备注");
   await click("编辑备注");
   await page.getByLabel("练习备注").fill("右手接星星");
@@ -84,11 +88,22 @@ try {
   await click("B 延后 0.1 秒");
   await click("收藏区间");
   await page.getByLabel("练习备注").fill("第二段");
+  assert.ok(await page.getByRole("button", { name: "编辑备注" }).isDisabled());
+  await page.getByText("短切", { exact: true }).click();
+  assert.match(await page.locator(".drillEdit").innerText(), /0:05.20/);
   assert.ok(
     await page.getByRole("button", { name: "移除区间" }).first().isDisabled(),
   );
   await click("保存备注");
   const marks = page.locator(".drillMark b");
+  assert.match(
+    await page.locator(".drillMark time").last().innerText(),
+    /0:05.20/,
+  );
+  await click("编辑备注");
+  await page.getByLabel("练习备注").fill("不保存");
+  await page.locator(".drillEdit").getByText("取消").click();
+  assert.deepEqual(await marks.allTextContents(), ["短切", "第二段"]);
   await click("移除区间");
   await click("移除区间");
   await click("撤销移除（2）");

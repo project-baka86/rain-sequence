@@ -321,8 +321,7 @@ function Deck({
   });
   const [removed, setRemoved] = useState<{ mark: Mark; index: number }[]>([]);
   const lastRemoved = removed.at(-1);
-  const [editing, edit] = useState<number | null>(null);
-  const [draft, write] = useState("");
+  const [editing, edit] = useState<{ index: number; mark: Mark } | null>(null);
   const [message, tell] = useState("");
   function update(rows: Mark[]) {
     try {
@@ -825,9 +824,9 @@ function Deck({
                 />
                 <button onClick={() => jumpMeasure(measure)}>跳至小节</button>
                 <button
+                  disabled={editing !== null}
                   onClick={() => {
-                    edit(-1);
-                    write("");
+                    edit({ index: -1, mark: { a, b, note: "" } });
                     tell("");
                   }}
                 >
@@ -840,31 +839,35 @@ function Deck({
                   className="drillEdit"
                   onSubmit={(e) => {
                     e.preventDefault();
-                    const edited = editing < 0 ? { a, b } : marks[editing];
+                    const { index, mark: edited } = editing;
                     const mark = {
                       ...edited,
-                      note: draft.trim() || "分段练习",
+                      note: edited.note.trim() || "分段练习",
                     };
                     if (
                       update(
-                        editing < 0
+                        index < 0
                           ? [...marks, mark]
-                          : marks.map((m, i) => (i === editing ? mark : m)),
+                          : marks.map((m, i) => (i === index ? mark : m)),
                       )
                     )
                       tell("已保存到此浏览器。");
                   }}
                 >
                   <label>
-                    {editing < 0 ? "新建练习区间" : "编辑区间备注"} ·{" "}
-                    {precise(editing < 0 ? a : marks[editing].a)} –{" "}
-                    {precise(editing < 0 ? b : marks[editing].b)}
+                    {editing.index < 0 ? "新建练习区间" : "编辑区间备注"} ·{" "}
+                    {precise(editing.mark.a)} – {precise(editing.mark.b)}
                     <input
                       autoFocus
                       placeholder="左手起拍，右手接星星…"
-                      value={draft}
+                      value={editing.mark.note}
                       maxLength={120}
-                      onChange={(e) => write(e.target.value)}
+                      onChange={(e) =>
+                        edit({
+                          ...editing,
+                          mark: { ...editing.mark, note: e.target.value },
+                        })
+                      }
                       aria-label="练习备注"
                     />
                   </label>
@@ -903,9 +906,9 @@ function Deck({
                   </button>
                   <button
                     aria-label="编辑备注"
+                    disabled={editing !== null}
                     onClick={() => {
-                      edit(i);
-                      write(m.note);
+                      edit({ index: i, mark: m });
                       tell("");
                     }}
                   >
