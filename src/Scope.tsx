@@ -301,19 +301,24 @@ function Deck({
   const key = "practice:v2:" + id + ":" + track.chart.difficulty;
   const legacy = "practice:" + (id % 10000) + ":" + track.chart.difficulty;
   const panel = useRef<HTMLDetailsElement>(null);
-  type Mark = { a: number; b: number; note: string };
+  type Mark = { a: number; b: number; note: string; rate?: number };
   const [marks, save] = useState<Mark[]>(() => {
     try {
       const rows: unknown = JSON.parse(
         localStorage.getItem(key) ?? localStorage.getItem(legacy) ?? "[]",
       );
       return Array.isArray(rows)
-        ? rows.filter(
-            (m) =>
-              m &&
-              validRange(m.a, m.b, track.duration) &&
-              typeof m.note === "string",
-          )
+        ? rows
+            .filter(
+              (m) =>
+                m &&
+                validRange(m.a, m.b, track.duration) &&
+                typeof m.note === "string",
+            )
+            .map((m) => ({
+              ...m,
+              rate: rates.includes(m.rate) ? m.rate : undefined,
+            }))
         : [];
     } catch {
       return [];
@@ -871,6 +876,28 @@ function Deck({
                       aria-label="练习备注"
                     />
                   </label>
+                  <label className="drillRate">
+                    收藏倍速
+                    <select
+                      value={editing.mark.rate ?? ""}
+                      onChange={(e) =>
+                        edit({
+                          ...editing,
+                          mark: {
+                            ...editing.mark,
+                            rate: Number(e.target.value) || undefined,
+                          },
+                        })
+                      }
+                    >
+                      <option value="">沿用播放器</option>
+                      {rates.map((r) => (
+                        <option key={r} value={r}>
+                          {r}×{r === rate ? "（当前）" : ""}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
                   <div className="drillDuo">
                     <button type="button" onClick={() => edit(null)}>
                       取消
@@ -898,10 +925,16 @@ function Deck({
               {marks.length > 0 && <strong>本机收藏 · {marks.length}</strong>}
               {marks.map((m, i) => (
                 <div className="drillMark" key={i}>
-                  <button onClick={() => segment(m.a, m.b)}>
+                  <button
+                    onClick={() => {
+                      if (m.rate !== undefined) pace(m.rate);
+                      segment(m.a, m.b);
+                    }}
+                  >
                     <b>{m.note || "分段练习"}</b>
                     <time>
                       {precise(m.a)} – {precise(m.b)}
+                      {m.rate !== undefined && " · " + m.rate + "×"}
                     </time>
                   </button>
                   <button

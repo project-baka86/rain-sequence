@@ -36,18 +36,31 @@ try {
   await click("设为 B");
   await click("A 延后 0.1 秒");
   await click("收藏区间");
+  const savedRate = page.getByLabel("收藏倍速");
+  const playerRate = page.getByLabel("播放速度", { exact: true });
   await page.getByLabel("练习备注").fill("左手");
+  assert.equal(await savedRate.inputValue(), "");
+  await savedRate.selectOption("0.75");
+  assert.equal(await playerRate.inputValue(), "1");
+  assert.ok(
+    await page
+      .locator(".drillEdit")
+      .evaluate((el) => el.scrollWidth <= el.clientWidth),
+  );
   assert.ok(await page.getByRole("button", { name: "收藏区间" }).isDisabled());
   await click("A 延后 0.1 秒");
   assert.match(await page.locator(".drillEdit").innerText(), /0:00.10/);
   assert.equal(await page.getByLabel("练习备注").inputValue(), "左手");
   await click("保存备注");
   await click("编辑备注");
+  assert.equal(await savedRate.inputValue(), "0.75");
   await page.getByLabel("练习备注").fill("右手接星星");
   await click("保存备注");
   await page.reload();
   await page.locator(".drills summary").click();
+  assert.match(await page.locator(".drillMark time").innerText(), /0\.75×/);
   await page.getByText("右手接星星", { exact: true }).click();
+  assert.equal(await playerRate.inputValue(), "0.75");
   assert.equal(
     await page
       .getByRole("button", { name: "AB 循环" })
@@ -74,7 +87,9 @@ try {
   await page.reload();
   await page.locator(".drills summary").click();
   assert.equal(await page.locator(".drillMark").count(), 1);
+  await playerRate.selectOption("1.25");
   await page.getByText("短切", { exact: true }).click();
+  assert.equal(await playerRate.inputValue(), "1.25");
   assert.match(await page.locator(".drills summary").innerText(), /0.10 秒/);
   assert.equal(await page.locator(".scrub input").inputValue(), "5");
   const backward = page.getByRole("button", { name: "−1 帧", exact: true });
