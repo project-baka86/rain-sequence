@@ -1,4 +1,4 @@
-import { songs, byId, makeScore, bestScores, profile } from "./charts.ts";
+import { songs, byId, makeScore, bestScores, profile } from "../server/charts.ts";
 import type { Score, ChartType } from "../shared/model.ts";
 export function sample() {
   const now = Date.now();
@@ -54,7 +54,7 @@ export function sample() {
   const data = profile({
     name: "Mizuki",
     code: "103826572019486",
-    source: "demo",
+    source: "local",
     scores: bestScores([...list, ...recent]),
     recent,
     rank: "十段",

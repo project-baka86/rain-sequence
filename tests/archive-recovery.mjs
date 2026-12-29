@@ -1,3 +1,5 @@
+import { sample } from "./fixture.ts";
+import { useProfile } from "./use-profile.mjs";
 import { chromium } from "playwright-core";
 import assert from "node:assert/strict";
 const browser = await chromium.launch({
@@ -12,7 +14,8 @@ try {
   });
   page.setDefaultTimeout(12000);
   await page.route("https://**/*", (r) => r.abort());
-  const data = await (await page.request.get(root + "/api/demo")).json();
+  const data = sample();
+  await useProfile(page);
   await page.goto(root + "/#scores");
   await page.locator(".scoreRow").first().waitFor();
   const pull = (mode = "down") =>
@@ -38,7 +41,7 @@ try {
     }, mode);
   let refreshes = 0;
   await page.route(
-    "**/api/demo",
+    "**/api/query",
     (r) => {
       refreshes++;
       return r.abort();
@@ -48,11 +51,11 @@ try {
   await pull("side");
   await pull("cancel");
   await pull();
-  await page.getByText("成绩加载失败，已保留当前成绩。").waitFor();
+  await page.getByText("连接超时或网络不可用，请检查网络。").waitFor();
   assert.equal(refreshes, 1);
   assert.equal(await page.locator(".scoreRow").count(), 15);
   await pull();
-  await page.getByText("已重新载入示例数据").waitFor();
+  await page.getByText("成绩已刷新").waitFor();
   const remembered = () => page.evaluate(() => localStorage.getItem("archive"));
   let action = "offline";
   await page.route("**/api/query", (r) => {
@@ -93,7 +96,7 @@ try {
   }
   action = "missing";
   await page.reload();
-  await page.locator(".scoreRow").first().waitFor();
+  await page.locator(".archiveStart").waitFor();
   assert.equal(await remembered(), null);
   assert.equal(await retry.count(), 0);
   console.log(

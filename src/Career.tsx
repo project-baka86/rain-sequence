@@ -259,7 +259,6 @@ function Journey({ p, inspect, initial }: ToolProps) {
       </div>
       <div className="careerScope">
         <p>
-          {p.source === "demo" ? "示例档案 · " : ""}
           {fmt(ordered.length)} 条有效记录 ·{" "}
           {ordered.length
             ? localDay(new Date(ordered[0].time!)) + " 至 " + latest

@@ -4,7 +4,7 @@ import { once } from "node:events";
 import express, { type ErrorRequestHandler } from "express";
 import { registerAccounts } from "../server/accounts.ts";
 import { openArchive } from "../server/archive.ts";
-import { sample } from "../server/demo.ts";
+import { sample } from "./fixture.ts";
 import { songs } from "../server/charts.ts";
 import { simulate, tendency } from "../shared/planner.ts";
 import { suggestions } from "../shared/insights.ts";

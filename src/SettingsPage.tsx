@@ -223,7 +223,7 @@ type Props = {
   section: string;
   select: (s: string) => void;
   update: (p: Partial<Prefs>) => void;
-  demo: () => void;
+  clearProfile: () => void;
   switchTo: (s: Source) => void;
   upload: () => void;
 };
@@ -232,7 +232,7 @@ export function SettingsPage({
   section,
   select,
   update,
-  demo,
+  clearProfile,
   switchTo,
   upload,
 }: Props) {
@@ -343,8 +343,9 @@ export function SettingsPage({
           <span>
             <strong>{name}</strong>
             <small>
-              {p.source === "demo" ? "示例数据" : sources[p.source]} ·{" "}
-              {fmt(p.rating)} RA
+              {p.source === "empty"
+                ? "尚未载入成绩"
+                : sources[p.source] + " · " + fmt(p.rating) + " RA"}
             </small>
           </span>
           <ChevronRight size={17} />
@@ -412,7 +413,7 @@ export function SettingsPage({
                 导入或上传成绩
                 <CloudUpload size={19} />
               </button>
-              <ArchiveSettings profile={p} demo={demo} />
+              <ArchiveSettings profile={p} clearProfile={clearProfile} />
             </>
           )}
           {tab === "appearance" && (

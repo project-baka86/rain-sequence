@@ -1,3 +1,4 @@
+import { validProfile } from "../shared/catalogCheck";
 import { exportRows } from "../shared/scoreTime";
 import { batch, type Batch } from "../shared/uploads";
 // Static preview only. Parse local archives on-device, without an upload or credentials.
@@ -21,7 +22,12 @@ async function library() {
 const key = (id: Local) => "maiPulse.profile." + id;
 function read(id: Local): (Profile & { uploads?: Batch[] }) | undefined {
   const raw = localStorage.getItem(key(id));
-  return raw ? JSON.parse(raw) : undefined;
+  if (!raw) return;
+  try {
+    const data = JSON.parse(raw);
+    if (validProfile(data, id)) return data;
+  } catch {}
+  throw Error("本机档案不完整，已停止写入。请保留原数据并检查备份。");
 }
 function json(bytes: Uint8Array) {
   return JSON.parse(
@@ -70,7 +76,7 @@ export async function localAction(
     [action, source] = route.split("/");
   const id = action === "query" ? (body as { source: string }).source : source;
   if (id !== "local" && id !== "adx")
-    throw Error("展示版只支持浏览器本地档案。");
+    throw Error("静态站仅支持浏览器本地档案。");
   if (remove) {
     localStorage.removeItem(key(id));
     return { ok: true };

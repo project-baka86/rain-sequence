@@ -43,7 +43,7 @@ try {
   const headers = { "x-mai-client": "web" };
   const result = await p.request.post(base + "/api/import/local?confirm=1", {
     headers: { ...headers, "content-type": "application/octet-stream" },
-    data: await readFile("public/example.json"),
+    data: await readFile("tests/fixtures/example.json"),
   });
   assert.equal(result.status(), 200);
   await p.getByText("退出登录", { exact: true }).click();

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { sample } from "../server/demo.ts";
+import { sample } from "./fixture.ts";
 import { songs } from "../server/charts.ts";
 import { dailyPlan } from "../shared/coach.ts";
 import { simulate } from "../shared/planner.ts";

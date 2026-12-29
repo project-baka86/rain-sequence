@@ -23,7 +23,7 @@ import {
   type Profile,
   type Song,
 } from "../shared/model";
-import { Cover, scoreArtwork, type Inspect } from "./ui";
+import { Cover, type Inspect } from "./ui";
 import { canPlay, chartLink } from "./ChartPlayer";
 import { coachStorageKey } from "./PracticeRoute";
 import stats from "./axes.json";
@@ -143,15 +143,7 @@ function SessionView({
       session?.plan ??
       (goal
         ? targetPlan(p, catalog, goal, canPlay)
-        : dailyPlan(
-            p,
-            catalog,
-            axes,
-            axis,
-            day + "-" + roll,
-            canPlay,
-            (s: Score) => !!scoreArtwork(s.id),
-          )),
+        : dailyPlan(p, catalog, axes, axis, day + "-" + roll, canPlay)),
     [p, catalog, axis, day, roll, session, goal],
   );
   const base = session?.base ?? simulate(p, []);

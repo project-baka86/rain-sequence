@@ -1,6 +1,6 @@
 <img src="./public/logo.svg" width="274" height="72" alt="Quartz" />
 
-# maiPulse · 舞萌 DX 查分器
+# Quartz · 舞萌 DX 查分器
 
 [生产部署指南](DEPLOY.md) · 单机 Docker Compose、Caddy HTTPS、备份与恢复
 
@@ -11,8 +11,11 @@
 ```sh
 npm ci
 npm run build
+npm run test:production
 npm start
 ```
+
+正式站点请按照 [部署指南](DEPLOY.md) 配置持久卷和 HTTPS。首次运行不生成玩家或成绩，测试数据仅供本地自动化验证。
 
 默认端口为 3000。开发使用 `npm run dev`，自动化测试使用 `npm test`。在默认端口运行应用后，可用 `node tests/browser.mjs` 在独立浏览器中验证主要流程。可通过 CHROME_PATH 指定 Chromium。
 
@@ -20,10 +23,10 @@ npm start
 
 - 落雪个人成绩使用个人 API 密钥。按 [LXNS 文档](https://maimai.lxns.net/docs/api/maimai) 调用个人玩家与成绩接口。部署时设置环境变量 `LXNS_DEVELOPER_TOKEN` 并重启，可开启好友码、上游 Best 50、最近游玩和趋势查询。可见范围受玩家授权控制。
 - 水鱼支持用户名或 QQ 查询 Best 50，也支持用成绩导入 Token 读取或上传个人成绩。可选环境变量 `DF_DEVELOPER_TOKEN`。上游服务可能限制第三方访问，线上写入请先核对目标账户。两个服务的个人凭据仅在本次请求中转发。请使用可信的 HTTPS 部署。
-- 选择「上传成绩」，选定目标后拖入文件，核对匹配结果后再确认。支持落雪 scores、水鱼 records 或 JSON 数组。参见 [格式示例](public/example.json)。只提交本人真实街机成绩到对应查分器，勿提交示例数据。
+- 选择「上传成绩」，选定目标后拖入文件，核对匹配结果后再确认。支持落雪 scores、水鱼 records 或 JSON 数组。参见 [格式示例](tests/fixtures/example.json)。只提交本人真实街机成绩到对应查分器，勿提交示例数据。
 - 核对成绩时可查看同谱去重后的时间来源分布。依次读取有效的 `play_time`、`time`、`last_played_time`、`upload_time`，支持带时区的 ISO 日期和 10 位秒、13 位毫秒时间戳。同谱同达成率时优先保留游玩时间，其次是最后游玩、上传时间，同类取最新。较低达成率的日期不会覆盖最佳成绩。
-- AstroDX 单独存档。Android 通常位于 Android/data/com.Reflektone.AstroDX/files/cache，iOS 位于「文件 → 我的 iPhone → AstroDX」。支持未加密 JSON、raw Deflate、zlib 和 gzip，不支持加密 cache。参见 [ADX 示例](public/adx-example.json)。双谱曲目可用 [DX]、[ST] 或 [SD] 标记。无法识别的曲目会在预览中提示。每次最多 8 MB，解压上限 32 MB。
-- 本地和 ADX 档案放在服务端 data/profiles.sqlite，可用 MAI_DATA_DIR 自定义。已登录时按账号隔离，游客模式按浏览器 Cookie 隔离。在设置中可导出或删除当前档案。清理 Cookie 前请备份。首页默认显示独立的虚构示例数据。真实查询缺少历史数据时图表显示空状态。
+- AstroDX 单独存档。Android 通常位于 Android/data/com.Reflektone.AstroDX/files/cache，iOS 位于「文件 → 我的 iPhone → AstroDX」。支持未加密 JSON、raw Deflate、zlib 和 gzip，不支持加密 cache。参见 [ADX 示例](tests/fixtures/adx-example.json)。双谱曲目可用 [DX]、[ST] 或 [SD] 标记。无法识别的曲目会在预览中提示。每次最多 8 MB，解压上限 32 MB。
+- 本地和 ADX 档案放在服务端 data/profiles.sqlite，可用 MAI_DATA_DIR 自定义。已登录时按账号隔离，游客模式按浏览器 Cookie 隔离。在设置中可导出或删除当前档案。清理 Cookie 前请备份。首次打开选择查分器或导入本人档案。读取失败可原地重试。真实查询缺少历史数据时图表显示空状态。
 - 第三方接口已做模拟测试，未使用真人账户测试写入。首次部署应先用自己的账户验证授权和同步结果。
 
 ## 曲库
@@ -44,7 +47,7 @@ npm start
 
 执行 `npm run build:preview`，将 dist-preview 目录内容发布到静态站点的根路径。Cloudflare Pages 可直接使用此构建命令与目录，也可上传静态压缩包。站点使用哈希路由，刷新详情链接时无需配置重写。
 
-静态版提供示例档案、曲库、谱面预览和本地文件导入。在「上传成绩」中可试用示例文件。浏览器在本机解析文件，并按域名将本地成绩与 AstroDX 成绩分开存放。更换域名或清理站点数据前，请在偏好设置中导出 JSON。静态版没有远程服务密钥输入和网络查分功能。完整接口需运行本文开头的 Node 服务。
+静态版提供曲库、谱面预览和本地文件导入。浏览器在本机解析文件，并按域名将本地成绩与 AstroDX 成绩分开存放。更换域名或清理站点数据前，请在偏好设置中导出 JSON。静态版没有远程服务密钥输入和网络查分功能。完整接口需运行本文开头的 Node 服务。
 
 浏览器测试默认使用隔离上下文与内置样例，不需要真实账号。用 `APP=http://localhost:4173 node tests/browser.mjs` 可测试另一个端口上的静态版。设置 `LIVE_CHART=1` 可连到在线播放器验证谱面分析和画布，默认测试会模拟第三方请求。
 
@@ -80,7 +83,7 @@ npm start
 - 打开 `/#train` 或从总览进入训练中心。默认推荐热身、专项、挑战三组，按训练方向换曲。点击「自定目标」输入 Rating 或选择 +10、+30、+50，最多生成六首。目标过高时显示试算缺口。
 - 跨过本地午夜后，尚未结束的训练会保留原曲单、目标和勾选进度。保存跨日复盘后可开始今日训练，记录中可查看原始开始日期。当前和历史复盘都显示谱面类型与难度，多谱面复盘可按待练习、已练未达标、已达标筛选。
 - 开始后可手动标为已练。用同一档案更新成绩，复盘会显示最佳达成率变化与剩余差距。选择「保存复盘并结束」在当前浏览器保存最近七次记录。复盘可手动清空，切换域名不会迁移记录。
-- 「瓶颈分析」按需查看本地或 AstroDX 上传批次。游玩证据不足时仅显示接近下一级评级的曲目。示例档案不会虚构上传历史。
+- 「瓶颈分析」按需查看本地或 AstroDX 上传批次。游玩证据不足时仅显示接近下一级评级的曲目。
 - 播放器新增同曲不同难度「双谱对照」，两张谱面共用播放时间、速度和 AB 循环。节奏条及手序标注以主谱为准。变速谱支持 BPM 曲线，最密段慢练可恢复之前的播放状态。手序标注按谱面保存在当前浏览器。
 
 ## 1.9 谱面节奏与练习

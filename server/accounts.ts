@@ -40,7 +40,7 @@ export function registerAccounts(
   store?: ReturnType<typeof openArchive>,
 ) {
   const db = new DatabaseSync(path);
-  db.exec(`PRAGMA journal_mode=WAL;
+  db.exec(`PRAGMA busy_timeout=5000; PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL;
  CREATE TABLE IF NOT EXISTS accounts(id TEXT PRIMARY KEY,name TEXT NOT NULL COLLATE NOCASE UNIQUE,salt TEXT NOT NULL,hash BLOB NOT NULL);
  CREATE TABLE IF NOT EXISTS sessions(key TEXT PRIMARY KEY,account TEXT NOT NULL REFERENCES accounts(id),expires INTEGER NOT NULL);
  CREATE INDEX IF NOT EXISTS expires_at ON sessions(expires);
@@ -51,22 +51,37 @@ export function registerAccounts(
     const key = sessionKey(req);
     if (key) return active.get(key, Date.now());
   }
-  function login(req: Request, res: Response, id: string, name: string) {
-    if (
-      db.prepare("SELECT blocked FROM member WHERE id=?").get(id)?.blocked !== 0
-    )
-      throw new InputError("账号不可用", 403);
+  function login(
+    req: Request,
+    res: Response,
+    id: string,
+    name: string,
+    create?: () => void,
+  ) {
     const secret = token();
-    remove.run(sessionKey(req), Date.now());
-    db.prepare("INSERT INTO sessions VALUES(?,?,?)").run(
-      digest(secret),
-      id,
-      Date.now() + lifetime,
-    );
-    db.prepare("INSERT INTO devices VALUES(?,?)").run(
-      digest(secret),
-      (req.get("user-agent") || "").slice(0, 140),
-    );
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      create?.();
+      if (
+        db.prepare("SELECT blocked FROM member WHERE id=?").get(id)?.blocked !==
+        0
+      )
+        throw new InputError("账号不可用", 403);
+      remove.run(sessionKey(req), Date.now());
+      db.prepare("INSERT INTO sessions VALUES(?,?,?)").run(
+        digest(secret),
+        id,
+        Date.now() + lifetime,
+      );
+      db.prepare("INSERT INTO devices VALUES(?,?)").run(
+        digest(secret),
+        (req.get("user-agent") || "").slice(0, 140),
+      );
+      db.exec("COMMIT");
+    } catch (error) {
+      if (db.isTransaction) db.exec("ROLLBACK");
+      throw error;
+    }
     res.cookie("mai_session", secret, {
       ...cookieSettings(req),
       maxAge: lifetime,
@@ -122,14 +137,15 @@ export function registerAccounts(
           const id = token(),
             salt = token(),
             hash = await derive(password, salt);
-          const added = db
-            .prepare(
-              "INSERT INTO accounts VALUES(?,?,?,?) ON CONFLICT(name) DO NOTHING",
-            )
-            .run(id, name, salt, hash);
-          if (!added.changes) throw new InputError("该用户名已被使用。", 409);
-          db.prepare("INSERT INTO member(id) VALUES(?)").run(id);
-          login(req, res, id, name);
+          login(req, res, id, name, () => {
+            const added = db
+              .prepare(
+                "INSERT INTO accounts VALUES(?,?,?,?) ON CONFLICT(name) DO NOTHING",
+              )
+              .run(id, name, salt, hash);
+            if (!added.changes) throw new InputError("该用户名已被使用。", 409);
+            db.prepare("INSERT INTO member(id) VALUES(?)").run(id);
+          });
         } else {
           const row = db
             .prepare("SELECT * FROM accounts WHERE name=?")
@@ -161,7 +177,7 @@ export function registerAccounts(
       if (!current(req)) throw new InputError("请重新登录。", 401);
       return "session:" + sessionKey(req);
     },
-    check: () => db.prepare("SELECT 1 FROM sqlite_schema LIMIT 1").get(),
+    check: () => db.prepare("SELECT 1 FROM accounts LIMIT 1").get(),
     close: () => db.close(),
   };
 }

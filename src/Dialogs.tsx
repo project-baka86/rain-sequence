@@ -93,24 +93,12 @@ export function Upload({
     reset();
     set(s);
   }
-  async function read(input?: File | "example") {
+  async function read(input?: File) {
     if (!input || busy) return;
     fail("");
     wait(true);
     try {
-      let file: File;
-      if (input === "example") {
-        const filename = adx ? "adx-example.json" : "example.json";
-        try {
-          const res = await fetch("/" + filename, {
-            signal: AbortSignal.timeout(15000),
-          });
-          if (!res.ok) throw Error();
-          file = new File([await res.blob()], filename);
-        } catch {
-          throw Error("无法读取示例，请重试。");
-        }
-      } else file = input;
+      const file = input;
       const target = file.name.toLowerCase() === "cache" ? "adx" : source;
       if (target !== source) change(target);
       if (file.size > 8388608) throw Error("文件超过 8 MB。");
@@ -232,35 +220,15 @@ export function Upload({
                     "。"
                   : "成绩保存在此服务上，与当前浏览器绑定。合并时会保留各项最佳成绩。"}
           </p>
-          <div className="between">
-            <a
-              href={adx ? "/adx-example.json" : "/example.json"}
-              download
+          {!adx && (
+            <button
               className="textButton"
+              disabled={busy}
+              onClick={() => change("adx")}
             >
-              <Download size={16} />
-              下载格式示例
-            </a>
-            {showcase ? (
-              <button
-                className="textButton"
-                disabled={busy}
-                onClick={() => read("example")}
-              >
-                试用示例文件 →
-              </button>
-            ) : (
-              !adx && (
-                <button
-                  className="textButton"
-                  disabled={busy}
-                  onClick={() => change("adx")}
-                >
-                  导入 AstroDX →
-                </button>
-              )
-            )}
-          </div>
+              导入 AstroDX →
+            </button>
+          )}
         </>
       ) : (
         <>
@@ -319,7 +287,9 @@ export function Upload({
             <details className="skipDetails">
               <summary>查看跳过原因</summary>
               {preview.skipReasons?.map(({ reason, count }) => (
-                <p key={reason}>{reason} · {count} 条</p>
+                <p key={reason}>
+                  {reason} · {count} 条
+                </p>
               ))}
               {preview.skipped > preview.failures.length && (
                 <b>仅列出前 {preview.failures.length} 条跳过的成绩</b>
@@ -488,10 +458,10 @@ export function Query({
 }
 export function ArchiveSettings({
   profile: p,
-  demo,
+  clearProfile,
 }: {
   profile: Profile;
-  demo: () => void;
+  clearProfile: () => void;
 }) {
   const [confirm, set] = useState(false),
     [error, fail] = useState("");
@@ -502,7 +472,7 @@ export function ArchiveSettings({
       <div className="preference">
         当前档案{" "}
         <b>
-          {p.name} · {p.source === "demo" ? "示例数据" : sources[p.source]}
+          {p.name}{p.source !== "empty" && " · " + sources[p.source]}
         </b>
       </div>
       {local && (
@@ -549,7 +519,7 @@ export function ArchiveSettings({
                   fail("已删除档案，本机训练数据未能清除。");
                   return;
                 }
-                demo();
+                clearProfile();
               } catch (e) {
                 fail((e as Error).message);
               }
@@ -560,9 +530,9 @@ export function ArchiveSettings({
           </button>
         </>
       )}
-      {p.source !== "demo" && (
-        <button className="textButton" onClick={demo}>
-          返回示例数据
+      {p.source !== "empty" && (
+        <button className="textButton" onClick={clearProfile}>
+          取消选择当前档案
         </button>
       )}
       <p>

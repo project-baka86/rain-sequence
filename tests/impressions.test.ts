@@ -9,7 +9,7 @@ import express, { type ErrorRequestHandler } from "express";
 import { registerAccounts } from "../server/accounts.ts";
 import { openArchive } from "../server/archive.ts";
 import { scoreKey } from "../shared/model.ts";
-import { sample } from "../server/demo.ts";
+import { sample } from "./fixture.ts";
 
 test("谱面印象按谱面隔离，登录互动、管理权限、封禁、级联及分页", async (t) => {
   for (const key of [

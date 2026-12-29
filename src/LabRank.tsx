@@ -54,10 +54,10 @@ function RankView({ p, catalog, inspect, initial = "" }: Props) {
     [version, setVersion] = useState(""),
     [difficulty, setDifficulty] = useState(filters?.difficulty || "");
   const partners = [...viewed.entries()].filter(
-    ([, x]) => x.source !== "demo" && x.source !== p.source,
+    ([, x]) => x.source !== "empty" && x.source !== p.source,
   );
   const partner =
-    mode === "coop" && p.source !== "demo"
+    mode === "coop" && p.source !== "empty"
       ? (partners.find(([key]) => key === partnerId) ?? partners[0])?.[1]
       : undefined;
   const candidates = useMemo(
@@ -138,7 +138,7 @@ function RankView({ p, catalog, inspect, initial = "" }: Props) {
             >
               {partners.map(([key, x]) => (
                 <option value={key} key={key}>
-                  {x.name} · {x.source === "demo" ? "示例" : sources[x.source]}
+                  {x.name} · {x.source === "empty" ? "未选择档案" : sources[x.source]}
                 </option>
               ))}
             </select>

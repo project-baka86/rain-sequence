@@ -1,3 +1,4 @@
+import { useProfile } from "./use-profile.mjs";
 import { chromium } from "playwright-core";
 import { readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
@@ -15,8 +16,7 @@ try {
   p.setDefaultTimeout(18000);
   await p.clock.setFixedTime(new Date("2025-05-01T04:00:00Z"));
   await p.route("https://**/*", (r) => r.abort());
-  await p.route("**/api/demo", async (r) => {
-    const data = await (await r.fetch()).json();
+  await useProfile(p, "local", (data) => {
     const [a, b, c, d, e] = data.scores;
     data.scores = [
       { ...a, time: "2025-05-01T10:00:00+08:00", fc: "app" },
@@ -29,7 +29,6 @@ try {
       { ...a, time: "2025-05-01T02:00:00Z", fc: "", timeSource: "play" },
     ];
     data.trend = [{ date: "2028-01-01", total: 17000 }];
-    await r.fulfill({ json: data });
   });
   await p.goto((process.env.APP || "http://localhost:3185") + "/#overview");
   await p.getByRole("button", { name: "今日出勤", exact: true }).click();

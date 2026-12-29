@@ -113,7 +113,7 @@ export function SongLog({
         <p>本次浏览查询过的各服档案</p>
         {[...viewed.values()].map((p) => {
           const s = p.scores.find((s) => scoreKey(s) === key);
-          return s && p.source !== "demo" ? (
+          return s && p.source !== "empty" ? (
             <p key={p.source}>
               {sources[p.source]} · {p.name} · {s.achievement.toFixed(4)}%
             </p>

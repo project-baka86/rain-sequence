@@ -8,6 +8,7 @@ const Lab = lazy(() => import("./Lab").then((m) => ({ default: m.Lab })));
 import { SiteBanner } from "./Community";
 import { AuthPage } from "./Auth";
 import {
+  Component,
   lazy,
   Suspense,
   useState,
@@ -35,7 +36,6 @@ import {
   CirclePlay,
   UserRoundSearch,
   CircleAlert,
-  Sparkles,
   ArrowUp,
 } from "lucide-react";
 import type { Profile, Source, Song } from "../shared/model";
@@ -87,7 +87,21 @@ const mode = () =>
   current() === 4
     ? location.hash.split("?")[1] || ""
     : new URLSearchParams(location.hash.split("?")[1]).get("show") || "";
-const initial = localStorage.getItem("archive");
+const initial = (() => {
+  try {
+    return localStorage.getItem("archive");
+  } catch {
+    return null;
+  }
+})();
+function rememberArchive(source?: "local" | "adx") {
+  try {
+    if (source) localStorage.setItem("archive", source);
+    else localStorage.removeItem("archive");
+  } catch {
+    /* Storage may be blocked. The API action already succeeded. */
+  }
+}
 function favorites(): number[] {
   try {
     const list = JSON.parse(localStorage.getItem("favorites") || "[]");
@@ -227,7 +241,6 @@ function App() {
   const [modal, open] = useState(""),
     [detail, inspect] = useState<Details>(),
     [message, toast] = useState(""),
-    [error, fail] = useState(""),
     [busy, wait] = useState(false),
     [raised, scroll] = useState(false);
   const timer = useRef(0),
@@ -309,37 +322,38 @@ function App() {
   }, [page, modal, detail, busy]);
   function present(p: Profile, stay = false, fallback?: "local" | "adx") {
     restore(fallback);
-    if (p.source !== "demo") viewed.set(p.source, p);
+    if (p.source !== "empty") viewed.set(p.source, p);
     display(p);
     close();
-    fail("");
-    if (p.source === "adx" || p.source === "local")
-      localStorage.setItem("archive", p.source);
-    else if (!fallback) localStorage.removeItem("archive");
+    if (p.source === "adx" || p.source === "local") rememberArchive(p.source);
+    else if (!fallback) rememberArchive();
     choose(
       fallback ??
-        (p.source === "demo" ? (showcase ? "local" : "lxns") : p.source),
+        (p.source === "empty" ? (showcase ? "local" : "lxns") : p.source),
     );
     if (!stay) go(0);
   }
-  async function demo(
-    stay = false,
-    fallback?: "local" | "adx",
-    refreshing = false,
-  ) {
-    const run = ++sequence.current;
+  function clearProfile(stay = false, pending?: "local" | "adx") {
+    sequence.current++;
     wait(false);
-    fail("");
-    try {
-      const data = await request<Profile>("demo");
-      if (sequence.current !== run) return;
-      present(data, stay, fallback);
-      if (refreshing) notify("已重新载入示例数据");
-    } catch {
-      if (sequence.current !== run) return;
-      if (profile) notify("成绩加载失败，已保留当前成绩。");
-      else fail("成绩加载失败，请检查网络后重试。");
-    }
+    present(
+      {
+        source: "empty",
+        name: "未选择档案",
+        code: "",
+        updated: "",
+        scores: [],
+        recent: [],
+        old: [],
+        fresh: [],
+        trend: [],
+        rating: 0,
+        oldTotal: 0,
+        newTotal: 0,
+      },
+      stay,
+      pending,
+    );
   }
   async function lookup(
     id: string,
@@ -373,7 +387,7 @@ function App() {
       !(
         profile.source === "local" ||
         profile.source === "adx" ||
-        profile.source === "demo"
+        profile.source === "empty"
       )
     )
       return;
@@ -407,8 +421,8 @@ function App() {
       if (dy <= 110 || dy <= Math.abs(end.clientX - start.clientX)) return;
       if (pendingArchive) {
         void loadArchive(pendingArchive);
-      } else if (source === "demo") {
-        void demo(true, undefined, true);
+      } else if (source === "empty") {
+        return;
       } else {
         const pending = lookup("", "", undefined, source, true);
         const run = sequence.current;
@@ -441,15 +455,14 @@ function App() {
       const missing = /暂无存档|还没有此档案/.test((e as Error).message);
       if (missing) {
         restore(undefined);
-        localStorage.removeItem("archive");
+        rememberArchive();
         if (profile) notify((e as Error).message);
       } else restore(s);
-      if (!profile) await demo(true, missing ? undefined : s);
+      if (!profile) clearProfile(true, missing ? undefined : s);
       else if (!missing) notify("档案仍无法读取，请稍后重试。");
     }
   }
-  async function switchTo(s: Source | "demo") {
-    if (s === "demo") return demo(page === 10);
+  async function switchTo(s: Source) {
     choose(s);
     if (s === "lxns" || s === "df") {
       open("query");
@@ -471,7 +484,7 @@ function App() {
     if (!showcase && (via === "lxns" || via === "df") && result) {
       history.replaceState(null, "", "#overview");
       const reconnect = async (msg: string) => {
-        await demo(true);
+        clearProfile(true);
         choose(via);
         open("query");
         notify(msg);
@@ -494,7 +507,7 @@ function App() {
         );
     } else if (initial === "adx" || initial === "local")
       void loadArchive(initial);
-    else demo(true);
+    else clearProfile(true);
     void fetchCatalog();
     request<{ friendCode: boolean }>("config")
       .then((r) => enable(r.friendCode))
@@ -560,8 +573,12 @@ function App() {
       .querySelector("meta[name=theme-color]")
       ?.setAttribute("content", night ? "#171b22" : "#dce2ea");
     document.documentElement.classList.toggle("less", less);
-    localStorage.setItem("theme", night ? "dark" : "light");
-    localStorage.setItem("reduce", less ? "1" : "0");
+    try {
+      localStorage.setItem("theme", night ? "dark" : "light");
+      localStorage.setItem("reduce", less ? "1" : "0");
+    } catch {
+      /* Keep in-memory preferences for this visit. */
+    }
   }, [night, less]);
   function changeTheme(btn: HTMLButtonElement) {
     if (!document.startViewTransition || reduced()) {
@@ -735,18 +752,14 @@ function App() {
                       ? "设置"
                       : pages[page === 8 ? 5 : page]}
                 </h1>
-                {profile && (page < 4 || page === 10) && (
-                  <span
-                    className={
-                      "dataBadge " + (profile.source === "demo" ? "demo" : "")
-                    }
-                  >
-                    <i />
-                    {profile.source === "demo"
-                      ? "示例数据"
-                      : sources[profile.source]}
-                  </span>
-                )}
+                {profile &&
+                  profile.source !== "empty" &&
+                  (page < 4 || page === 10) && (
+                    <span className="dataBadge">
+                      <i />
+                      {sources[profile.source]}
+                    </span>
+                  )}
               </div>
               <div className="actionBar">
                 {showSearch && (
@@ -789,9 +802,7 @@ function App() {
                     }
                     value={profile?.source || ""}
                     onPick={(s) =>
-                      s === "account"
-                        ? go(5, "account")
-                        : switchTo(s as Source | "demo")
+                      s === "account" ? go(5, "account") : switchTo(s as Source)
                     }
                     items={[
                       [
@@ -808,21 +819,14 @@ function App() {
                           {sources[s]}
                         </>,
                       ]),
-                      [
-                        "demo",
-                        <>
-                          <Sparkles size={18} />
-                          示例数据
-                        </>,
-                      ],
                     ]}
                   />
                 )}
               </div>
             </div>
-            {pendingArchive && profile?.source === "demo" && (
+            {pendingArchive && profile?.source === "empty" && (
               <div className="catalogStatus" role="status">
-                {sources[pendingArchive]}暂时无法读取，当前显示示例数据。
+                {sources[pendingArchive]}暂时无法读取。请检查连接后重试。
                 <button
                   className="textButton"
                   disabled={busy}
@@ -837,31 +841,47 @@ function App() {
               modal !== "find" &&
               catalogStatus}
             {!profile ? (
-              error ? (
-                <div className="empty" role="alert">
-                  <CircleAlert />
-                  {error}
-                  <button
-                    className="textButton"
-                    disabled={busy}
-                    onClick={() =>
-                      pendingArchive ? loadArchive(pendingArchive) : demo(true)
-                    }
-                  >
-                    重新加载
-                  </button>
+              <div className="skeleton" aria-label="正在加载成绩" role="status">
+                <i />
+                <i />
+                <i />
+              </div>
+            ) : profile.source === "empty" && (page < 3 || page === 10) ? (
+              <section className="card archiveStart">
+                <h2>选择成绩档案</h2>
+                <p>
+                  {showcase
+                    ? "在此设备导入成绩，查看 Best 50 和练习建议。"
+                    : "查询已有成绩，或导入文件建立档案。登录后可跨设备使用本地和 AstroDX 档案。"}
+                </p>
+                <div>
+                  {sourceIds.map((s) => (
+                    <button
+                      type="button"
+                      key={s}
+                      disabled={busy}
+                      aria-label={"打开" + sources[s]}
+                      onClick={() => switchTo(s)}
+                    >
+                      <ServerIcon source={s} />
+                      {sources[s]}
+                    </button>
+                  ))}
                 </div>
-              ) : (
-                <div
-                  className="skeleton"
-                  aria-label="正在加载成绩"
-                  role="status"
+                <button
+                  className="primary"
+                  onClick={() => {
+                    choose("local");
+                    open("upload");
+                  }}
                 >
-                  <i />
-                  <i />
-                  <i />
-                </div>
-              )
+                  <CloudUpload size={18} />
+                  导入成绩文件
+                </button>
+                <button className="textButton" onClick={() => go(3)}>
+                  浏览曲目库
+                </button>
+              </section>
             ) : (
               <AnimatePresence mode="wait" initial={false}>
                 <motion.div
@@ -899,9 +919,9 @@ function App() {
                       section={filter}
                       select={(s) => go(5, s)}
                       update={update}
-                      demo={() => {
+                      clearProfile={() => {
                         viewed.clear();
-                        return demo();
+                        return clearProfile();
                       }}
                       switchTo={switchTo}
                       upload={() => open("upload")}
@@ -1027,4 +1047,31 @@ function App() {
     </Preferences.Provider>
   );
 }
-createRoot(document.getElementById("root")!).render(<App />);
+class AppBoundary extends Component<{ children: React.ReactNode }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  render() {
+    if (!this.state.failed) return this.props.children;
+    return (
+      <main className="card archiveStart" role="alert">
+        <h2>页面加载失败</h2>
+        <p>
+          请检查网络后重新加载。如果刚提交过成绩，请先查看上传记录，避免重复上传。
+        </p>
+        <button className="primary" onClick={() => location.reload()}>
+          重新加载
+        </button>
+        <a className="textButton" href="/">
+          返回首页
+        </a>
+      </main>
+    );
+  }
+}
+createRoot(document.getElementById("root")!).render(
+  <AppBoundary>
+    <App />
+  </AppBoundary>,
+);

@@ -308,7 +308,7 @@ export function createLibrary(songs: Song[], newVersion: number) {
             (history ? payload.items : payload.data))
           : null;
       if (!Array.isArray(array))
-        throw new InputError("没有找到成绩列表，请查看格式示例。");
+        throw new InputError("没有找到成绩列表，请使用包含 scores 或 records 数组的 JSON 文件。");
       for (const row of array) {
         if (object(row) && Array.isArray(row.userMusicDetailList)) {
           for (const d of row.userMusicDetailList)

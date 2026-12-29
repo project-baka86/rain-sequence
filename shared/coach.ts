@@ -30,7 +30,6 @@ export function dailyPlan(
   axis: number,
   seed: string,
   playable?: (s: Score) => boolean,
-  hasCover?: (s: Score) => boolean,
 ) {
   const base = simulate(p, []);
   const analysis = tendency(p, data);
@@ -83,9 +82,7 @@ export function dailyPlan(
       ) / 10000,
     );
     const gain = simulate(p, [{ s, target, fresh }]) - base;
-    const bonus =
-      (playable?.(s) ? 1.8 : 0) +
-      (p.source === "demo" && hasCover?.(s) ? 3 : 0);
+    const bonus = playable?.(s) ? 1.8 : 0;
     return { key, s, target, gain, deficit, median, weight, bonus };
   });
   const selected = new Set<number>();

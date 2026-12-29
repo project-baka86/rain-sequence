@@ -125,7 +125,7 @@ function Log({ close }: { close: () => void }) {
           >
             <option value="">全部来源</option>
             {Object.entries(sources)
-              .filter(([k]) => k !== "demo")
+              .filter(([k]) => k !== "empty")
               .map(([k, v]) => (
                 <option key={k} value={k}>
                   {v}

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { season, roundLife } from "../shared/season.ts";
-import { sample } from "../server/demo.ts";
+import { sample } from "./fixture.ts";
 import { songs, parseScores, readScore } from "../server/charts.ts";
 import { exportRows } from "../server/services.ts";
 import { sheets } from "../shared/lab.ts";

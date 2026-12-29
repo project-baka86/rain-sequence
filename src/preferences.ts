@@ -29,14 +29,16 @@ export function readPrefs(): Prefs {
   try {
     stored =
       JSON.parse(localStorage.getItem("maipulse.preferences") || "{}") || {};
-  } catch {}
-  return {
-    ...defaults,
-    theme: localStorage.getItem("theme") === "dark" ? "dark" : "light",
-    less: localStorage.getItem("reduce") === "1",
-    ...stored,
-    grid: localStorage.getItem("best") !== "list",
-  };
+    return {
+      ...defaults,
+      theme: localStorage.getItem("theme") === "dark" ? "dark" : "light",
+      less: localStorage.getItem("reduce") === "1",
+      ...stored,
+      grid: localStorage.getItem("best") !== "list",
+    };
+  } catch {
+    return defaults;
+  }
 }
 export function portrait(p: Profile, v: Prefs) {
   return (

@@ -1,3 +1,4 @@
+import { useProfile } from "./use-profile.mjs";
 import { chromium } from "playwright-core";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
@@ -11,6 +12,7 @@ try {
     viewport: { width: 320, height: 800 },
     serviceWorkers: "block",
   });
+  await useProfile(page);
   page.setDefaultTimeout(20000);
   page.on("pageerror", (e) => {
     console.error(e);

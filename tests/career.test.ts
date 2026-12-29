@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { calendarDays, career } from "../shared/career.ts";
-import { sample } from "../server/demo.ts";
+import { sample } from "./fixture.ts";
 
 test("出勤日历以周一为起点，覆盖闰日与跨月连续日期", () => {
   const feb = calendarDays("2024-02");

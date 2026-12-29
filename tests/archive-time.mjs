@@ -23,7 +23,7 @@ try {
   };
   async function preview(buffer) {
     await p.goto(app + "/#scores");
-    await p.locator(".scoreRow").first().waitFor();
+    await p.locator(".archiveStart, .scoreRow").first().waitFor();
     await click("上传成绩");
     await click("本地档案");
     await p.locator("input[type=file]").setInputFiles({

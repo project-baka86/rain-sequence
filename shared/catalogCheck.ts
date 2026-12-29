@@ -14,12 +14,12 @@ export function validCatalog(data: unknown): boolean {
   );
 }
 
-// Only a public demo profile may enter the shared offline cache.
-export function validDemo(value: unknown): boolean {
+
+export function validProfile(value: unknown, source: string): boolean {
   if (!value || typeof value !== "object") return false;
   const data = value as Record<string, unknown>;
   return (
-    data.source === "demo" &&
+    data.source === source &&
     typeof data.name === "string" &&
     typeof data.code === "string" &&
     typeof data.updated === "string" &&
@@ -33,7 +33,6 @@ export function validDemo(value: unknown): boolean {
         Number.isFinite(p.total),
     ) &&
     Array.isArray(data.scores) &&
-    data.scores.length > 0 &&
     [data.scores, data.recent, data.old, data.fresh].every(
       (rows) =>
         Array.isArray(rows) &&

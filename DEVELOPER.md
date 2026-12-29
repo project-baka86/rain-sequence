@@ -1,6 +1,6 @@
-# maiPulse 1.7 开发者指南
+# Quartz 2.0 开发者指南
 
-这份指南对应 React + TypeScript 前端和 Node.js + Express + SQLite 服务。先跑通示例，再按需接入落雪和水鱼。仓库自带曲库快照，首次启动不需要机器人、第三方密钥或曲库下载。
+这份指南对应 React + TypeScript 前端和 Node.js + Express + SQLite 服务。先在本机验证导入，再按需接入落雪和水鱼。仓库自带曲库快照，首次启动不需要机器人、第三方密钥或曲库下载。
 
 ## 1. 在本机运行
 
@@ -17,7 +17,7 @@ npm run dev
 | 任务 | 命令 | 结果 |
 |---|---|---|
 | 生产构建和启动 | `npm run build && npm start` | 从 dist 提供前端，保留 /api 服务 |
-| 生成纯静态站点 | `npm run build:preview` | dist-preview 及 api 目录内的三个 JSON |
+| 生成纯静态站点 | `npm run build:preview` | dist-preview 及 api 目录内的两个 JSON |
 | 本机预览静态包 | `npx vite preview --outDir dist-preview --port 4173` | 浏览器访问终端显示的地址 |
 | 单元测试 | `npm test` | 曲库、导入、评分、隔离与模拟上游 |
 | 前端回归 | `node tests/browser.mjs` | 在运行中的站点上，用隔离浏览器执行操作 |
@@ -26,7 +26,7 @@ npm run dev
 
 | 功能 | 完整服务 | Cloudflare 静态版 |
 |---|---|---|
-| 示例、曲库、收藏、谱面预览 | 支持 | 支持 |
+| 曲库、收藏、谱面预览 | 支持 | 支持 |
 | 落雪、水鱼查询和写入 | 通过服务端转发 | 不提供 |
 | 本地成绩和 AstroDX | SQLite 按账号或游客标识与来源分开存储 | 浏览器 localStorage 按域名与来源分开存储 |
 | 备份 | 偏好设置导出 JSON，另备份数据库 | 切换域名或清理站点数据前导出 JSON |
@@ -61,10 +61,9 @@ client() {
   curl --fail-with-body -sS -b "$jar" -c "$jar" -H 'X-Mai-Client: web' "$@"
 }
 client "$base/config"
-client "$base/demo" | node -pe 'JSON.parse(require("fs").readFileSync(0)).name'
 client "$base/songs" | node -pe 'JSON.parse(require("fs").readFileSync(0)).length'
-client -H 'Content-Type: application/octet-stream' --data-binary @public/adx-example.json "$base/import/adx"
-client -H 'Content-Type: application/octet-stream' --data-binary @public/adx-example.json "$base/import/adx?confirm=1&name=Demo" | node -pe 'JSON.parse(require("fs").readFileSync(0)).message'
+client -H 'Content-Type: application/octet-stream' --data-binary @tests/fixtures/adx-example.json "$base/import/adx"
+client -H 'Content-Type: application/octet-stream' --data-binary @tests/fixtures/adx-example.json "$base/import/adx?confirm=1&name=Demo" | node -pe 'JSON.parse(require("fs").readFileSync(0)).message'
 client -H 'Content-Type: application/json' --data '{"source":"adx"}' "$base/query" | node -pe 'JSON.parse(require("fs").readFileSync(0)).scores.length'
 client "$base/archive/adx" | node -pe 'JSON.parse(require("fs").readFileSync(0)).scores.length'
 client -X DELETE "$base/archive/adx"
@@ -74,12 +73,11 @@ client -X DELETE "$base/archive/adx"
 
 ## 4. 接口约定
 
-下表以站点根目录为基准。GET 之外的请求添加 `X-Mai-Client: web`，后端拒绝浏览器发起的跨站写请求。个人凭据仅放在 `X-Player-Token` 请求头中。所有响应为 JSON，导出时带附件下载头。静态站只提供 config、demo、songs 对应的 .json 文件，本机档案操作由 src/preview.ts 执行。
+下表以站点根目录为基准。GET 之外的请求添加 `X-Mai-Client: web`，后端拒绝浏览器发起的跨站写请求。个人凭据仅放在 `X-Player-Token` 请求头中。所有响应为 JSON，导出时带附件下载头。静态站只提供 config、songs 对应的 .json 文件，本机档案操作由 src/preview.ts 执行。
 
 | 方法与路径 | 请求 | 返回 |
 |---|---|---|
 | GET /api/config | 无 | friendCode 表示是否配置落雪开发者密钥，version 为版本号 |
-| GET /api/demo | 无 | 虚构玩家 Profile |
 | GET /api/songs | 无 | Song 数组，包含基本 ID、别名与不同谱面 |
 | POST /api/query | application/json，最多 4 KB | Profile |
 | POST /api/import/{source} | application/octet-stream，原始文件字节 | Preview，不写入 |
@@ -100,8 +98,8 @@ client -X DELETE "$base/archive/adx"
 
 ### 上传与错误处理
 
-- 普通文件参考 [public/example.json](public/example.json)。支持 scores、records 和数组。双谱歌曲明确填写 type，取 dx 或 standard。level_index 为 0 到 4。achievements 按百分数填写，如 100.8321。
-- AstroDX 参考 [public/adx-example.json](public/adx-example.json)。只读取未加密的 JSON、raw Deflate、zlib 与 gzip。cache 使用 adx 目标。单文件上限 8 MB，解压上限 32 MB，最多 20,000 条。
+- 普通文件参考 [tests/fixtures/example.json](tests/fixtures/example.json)。支持 scores、records 和数组。双谱歌曲明确填写 type，取 dx 或 standard。level_index 为 0 到 4。achievements 按百分数填写，如 100.8321。
+- AstroDX 参考 [tests/fixtures/adx-example.json](tests/fixtures/adx-example.json)。只读取未加密的 JSON、raw Deflate、zlib 与 gzip。cache 使用 adx 目标。单文件上限 8 MB，解压上限 32 MB，最多 20,000 条。
 - Preview.count 是合并同谱后的条数，skipped 是未匹配行数，failures 至多展示 6 个失败原因，items 最多列 3 条样例。预览不签发上传票据，确认时后端会重新解析文件。
 - 确认写入 lxns 或 df 时，X-Player-Token 决定目标账号。只同步本人真实街机成绩。请求中途断开时先查上游结果，避免直接重复提交。项目测试使用模拟服务，未向真实账号写入。
 - 错误体为 `{"error":"可读提示"}`。400 检查格式与目标，401 或 403 检查授权和请求来源，404 检查档案和标识，413 检查文件大小，429 等待限流窗口结束，502 检查上游。查询与导入共用每 IP 每分钟 60 次的限制，反向代理下需确认实际客户端地址的识别方式。
@@ -151,7 +149,7 @@ APP=http://localhost:4173 node tests/browser.mjs
 LIVE_CHART=1 node tests/browser.mjs
 ```
 
-浏览器测试使用 playwright-core。默认 Chromium 路径为 /usr/bin/chromium，可用 CHROME_PATH 修改。默认用模拟谱面减少网络依赖，LIVE_CHART=1 使用在线文件。检查 390 像素和桌面宽度下的名牌、深浅色、高分数字、难度切换、音频降级与档案导出。静态站若出现空白，先核对首页引用的带哈希脚本与 api/demo.json 是否来自同一批构建。
+浏览器测试使用 playwright-core。默认 Chromium 路径为 /usr/bin/chromium，可用 CHROME_PATH 修改。默认用模拟谱面减少网络依赖，LIVE_CHART=1 使用在线文件。检查 390 像素和桌面宽度下的名牌、深浅色、高分数字、难度切换、音频降级与档案导出。静态站若出现空白，先核对首页引用的带哈希脚本与 api/config.json 是否来自同一批构建。
 
 上游资料见 [落雪开发者文档](https://maimai.lxns.net/docs) 和 [水鱼接口说明](https://www.diving-fish.com/maimaidx/prober/)。公开部署时遵守各服务的使用条款与素材授权。
 
@@ -214,7 +212,7 @@ node tests/filters.mjs
 node tests/analysis.mjs
 ```
 
-前者使用示例档案，后者读取真实在线谱面。可用 APP 指定其他已部署站点。
+前者由 Playwright 在隔离上下文提供测试档案，后者读取真实在线谱面。可用 APP 指定其他已部署站点。
 
 ## 12. 移动端成绩图标
 

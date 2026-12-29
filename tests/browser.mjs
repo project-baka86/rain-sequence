@@ -1,3 +1,4 @@
+import { useProfile } from "./use-profile.mjs";
 import { chromium } from "playwright-core";
 import { readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
@@ -8,6 +9,7 @@ const b = await chromium.launch({
 });
 try {
   const p = await b.newPage();
+  await useProfile(p);
   p.on("pageerror", (e) => {
     console.log(e);
     process.exitCode = 1;
@@ -171,7 +173,7 @@ try {
     await close();
   } else {
     await click("切换档案");
-    await click("本地档案");
+    await click("AstroDX");
     await wait("dialog .drop");
     await close();
   }
@@ -191,7 +193,7 @@ try {
   await p.locator("dialog").waitFor({ state: "detached" });
   await click("上传成绩");
   await click("AstroDX");
-  await p.locator("input[type=file]").setInputFiles("public/adx-example.json");
+  await p.locator("input[type=file]").setInputFiles("tests/fixtures/adx-example.json");
   await p.locator(".fileInfo").waitFor();
   await p.getByPlaceholder("AstroDX").fill("测试玩家");
   await click("确认上传 2 条");
@@ -215,7 +217,7 @@ try {
   assert.equal(archive.scores.length, 2);
   await click("删除当前档案");
   await click("再次点击，删除档案和本机训练记录");
-  await wait(".dataBadge.demo");
+  await wait(".archiveStart");
   console.log("Mobile ADX upload, reload, export, deletion OK");
 } finally {
   await b.close();

@@ -40,7 +40,7 @@ try {
     !list.some(
       (s) =>
         s.startsWith("/api/") &&
-        !/^\/api\/(songs|config|demo)(\.json)?$/.test(s),
+        !/^\/api\/(songs|config)(\.json)?$/.test(s),
     ),
   );
   const catalog = list.find((path) => /^\/api\/songs(\.json)?$/.test(path));

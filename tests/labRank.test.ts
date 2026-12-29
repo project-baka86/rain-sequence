@@ -7,7 +7,7 @@ import {
   type LabQuery,
 } from "../shared/labRank.ts";
 import { rating, type Score } from "../shared/model.ts";
-import { sample } from "../server/demo.ts";
+import { sample } from "./fixture.ts";
 import { songs } from "../server/charts.ts";
 const p = sample();
 const options: LabQuery = {

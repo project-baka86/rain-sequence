@@ -42,7 +42,7 @@ export type Score = {
 };
 export type Point = { date: string; total: number };
 export type Profile = {
-  source: Source | "demo";
+  source: Source | "empty";
   name: string;
   code: string;
   updated: string;

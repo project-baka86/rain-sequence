@@ -7,8 +7,8 @@ import { openArchive } from "../server/archive.ts";
 import { queryLx, queryDf, submit } from "../server/services.ts";
 import { rating, grade } from "../shared/model.ts";
 import { songs } from "../server/charts.ts";
-const adx = readFileSync("public/adx-example.json");
-const example = readFileSync("public/example.json");
+const adx = readFileSync("tests/fixtures/adx-example.json");
+const example = readFileSync("tests/fixtures/example.json");
 test("整合曲库包含补充曲及标准、DX 双谱", () => {
   assert(songs.length >= 1500);
   assert(

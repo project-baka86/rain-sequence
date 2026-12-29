@@ -1,3 +1,4 @@
+import { useProfile } from "./use-profile.mjs";
 import { chromium } from "playwright-core";
 import assert from "node:assert/strict";
 const browser = await chromium.launch({
@@ -12,6 +13,7 @@ try {
     colorScheme: theme,
     serviceWorkers: "block",
   });
+  await useProfile(page);
   await page.route("https://**/*", (r) => r.abort());
   await page.addInitScript(
     ({ accent, theme }) =>

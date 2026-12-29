@@ -1,3 +1,4 @@
+import { useProfile } from "./use-profile.mjs";
 import { chromium } from "playwright-core";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
@@ -10,6 +11,7 @@ try {
     viewport: { width: 320, height: 720 },
     serviceWorkers: "block",
   });
+  await useProfile(p);
   p.setDefaultTimeout(10000);
   await p.route("https://**/*", (r) => r.abort());
   const at = "2026-04-10T12:00:00Z";

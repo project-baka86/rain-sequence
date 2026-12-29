@@ -2,8 +2,7 @@ const checks = new Map();
 for (const path of files) {
   if (path === "/api/songs" || path === "/api/songs.json")
     checks.set(path, validCatalog);
-  if (path === "/api/demo" || path === "/api/demo.json")
-    checks.set(path, validDemo);
+
 }
 async function usable(path, response) {
   return (

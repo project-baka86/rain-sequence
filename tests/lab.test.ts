@@ -10,7 +10,7 @@ import {
 } from "../shared/lab.ts";
 import { filterCommand } from "../shared/labRank.ts";
 import { songs } from "../server/charts.ts";
-import { sample } from "../server/demo.ts";
+import { sample } from "./fixture.ts";
 import { scoreKey } from "../shared/model.ts";
 test("标准及 DX 物量、TAP 损失、满 DX 分", () => {
   assert.deepEqual(noteStats([1, 2, 3, 4]), noteStats([1, 2, 3, 0, 4]));

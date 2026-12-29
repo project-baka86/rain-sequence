@@ -1,3 +1,4 @@
+import { useProfile } from "./use-profile.mjs";
 import { chromium } from "playwright-core";
 import assert from "node:assert/strict";
 const browser = await chromium.launch({
@@ -9,6 +10,7 @@ try {
     viewport: { width: 320, height: 840 },
     serviceWorkers: "block",
   });
+  await useProfile(p);
   p.setDefaultTimeout(16000);
   p.on("pageerror", (e) => {
     console.error(e);

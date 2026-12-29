@@ -1,6 +1,14 @@
-# Rain Sequence 单机部署
+# Quartz 2.0 单机生产部署
 
-推荐 Ubuntu 24.04 LTS，2 核 4 GB，40 GB SSD。使用 Docker Engine 和 Compose V2（建议 2.24 以上）。本项目使用单实例 SQLite，不要横向复制 app。首次上线前检查素材使用权、上游服务条款与隐私告知。
+推荐 Ubuntu 24.04 LTS，2 核 4 GB，40 GB SSD。部署脚本需要 util-linux 提供的 flock。使用 Docker Engine 和 Compose V2（建议 2.24 以上）。本项目使用单实例 SQLite，不要横向复制 app。首次上线前检查素材使用权、上游服务条款与隐私告知。
+
+## 从预览版升级
+
+保留原来的 Compose 项目名、`.env`、数据卷和备份卷。在旧版本上先执行 `sh scripts/backup.sh` 并记录快照名和原提交。确认两份数据库都在原数据卷内，再更新代码。新建空目录会被视为首次安装，务必核对挂载路径。若已有文件只剩一份，服务拒绝启动。检查挂载或按第 3 节恢复，切勿删除另一份数据库。
+
+`sh scripts/deploy.sh` 使用互斥锁，先构建并运行测试，更新前对运行中实例备份，等待健康检查，再核对容器内首页和 API 版本。失败后检查日志，必要时使用旧提交的镜像与原卷恢复服务。程序不会自动覆盖数据卷。公开域名还需按下方命令单独核对。
+
+直接运行 Node 时，在项目根目录构建并设置绝对路径 `MAI_DATA_DIR`，以无特权用户执行 `npm start`，数据目录必须位于每次发布都会保留的位置。缺省目录为工作目录下的 data。生产模式会检查 dist/index.html 版本。请使用进程管理器并预留至少 70 秒的停机宽限期。仅反向代理可访问服务端口时才可启用 TRUST_CADDY=1。
 
 ## 1. 上线
 
@@ -27,7 +35,7 @@ curl -fsS -H 'Cache-Control: no-cache' https://mai.yourdomain.com/ | grep applic
 
 从 2.0.0-preview.29 起，健康检查返回的 version 是运行中服务的包版本。将其与首页 application-version 和目标提交的 package.json 对照。也可以在「偏好设置 → 缓存与应用」点击「核对服务器版本」。版本号相同不能证明提交 SHA 相同。旧服务只返回 ok 时，仍须检查首页及部署日志。
 
-预期返回 `{"ok":true}`。用浏览器检查 /#register、/#login、/#scores、/#best 和 /#settings。先用测试账号把 public/example.json 上传到本地档案，检查上传记录、导出以及重新登录。邮箱验证与密码重置需单独配置，正式开放注册前建议在入口加注册频率和请求体限制，监控磁盘容量。
+本次发布预期返回 `{"ok":true,"version":"2.0.0"}`。用浏览器检查 /#register、/#login、/#scores、/#best 和 /#settings。先用测试账号把 tests/fixtures/example.json 上传到本地档案，检查上传记录、导出以及重新登录。邮箱验证与密码重置需单独配置，正式开放注册前建议在入口加注册频率和请求体限制，监控磁盘容量。
 
 落雪、水鱼需分别登记回调 https://你的域名/api/oauth/lxns/callback 与 https://你的域名/api/oauth/df/callback，再配置客户端 ID 和密钥，详见 DEVELOPER.md 第 9 节。重启会清除内存中的第三方连接。
 
@@ -38,11 +46,7 @@ sh scripts/backup.sh
 docker compose exec -T app ls /app/backups
 ```
 
-使用 SQLite 在线备份分别复制账号与档案库，执行完整性校验并清除备份中的会话。两个文件按顺序复制，建议低峰期运行。独立 backups 卷保留最近 14 批。首次部署后设置服务器 crontab，例如项目位于 /opt/rain-sequence 时，每日凌晨 3 点运行以下任务。
-
-```cron
-0 3 * * * cd /opt/rain-sequence && /bin/sh scripts/backup.sh
-```
+使用 SQLite 在线备份分别复制账号与档案库，执行完整性校验并清除备份中的会话。两个文件按顺序复制，建议低峰期运行。独立 backups 卷保留最近 14 批。Compose 默认开启 AUTO_BACKUP=1。启动后和每小时检查一次，当 UTC 当天没有快照时执行备份，失败会记入服务日志并在下次检查重试。直接运行 Node 时需显式开启，指定已创建且可写的 BACKUP_DIR。使用独立定时备份时可设置 AUTO_BACKUP=0。请监控最新快照日期和日志中的 Quartz backup failed。备份会移除登录会话、验证码、插件密钥和分享链接，还原后须重新登录并重新创建这些授权。
 
 备份含密码派生值、游客标识与个人成绩，请定期加密复制到异机并限制权限。同机卷不能防止整机丢失。更新使用 git pull --ff-only 后运行 sh scripts/deploy.sh，脚本会先备份运行中的服务。避免 docker compose down -v。若修改 Caddyfile，执行 docker compose restart caddy。
 
@@ -60,6 +64,9 @@ DATA_VOLUME=restored docker compose run --rm --no-deps app node server/backup.mj
 
 ## 4. 排查
 
+请求错误会返回 400、413 或 415。内部失败返回 500，数据库忙或磁盘异常可能返回 503 并提供 Retry-After。可凭页面上的错误编号检索容器日志中的 requestId。对远端成绩写入，遇到超时或失败时应先查询上游确认结果，再决定是否重试。请勿在问题报告中粘贴 Cookie、令牌、验证码或成绩文件。
+
+
 - 构建阶段需能访问 Docker Hub 和 npm。企业代理环境使用受信任的 CA，不要关闭 TLS 校验。
 - 启动异常先看 docker compose ps 和 docker compose logs --tail=100。监控磁盘剩余空间、备份状态和 /healthz。健康检查失败仅标记 unhealthy，进程退出由重启策略处理。
 - 当前静态 Pages 版本没有后端服务。部署完整站点请使用仓库根目录的 Compose 配置。
@@ -72,7 +79,7 @@ DATA_VOLUME=restored docker compose run --rm --no-deps app node server/backup.mj
 | --- | --- |
 | ADMIN_ACCOUNT_ID | 先注册自己的账号，在「设置 → 账号与数据 → 账号安全」复制内部 ID。只授予该 ID 管理权。重新登录后进入管理后台，可搜索、封禁、暂停注册、发布公告和查看运行信息。管理员注销前先移交权限。 |
 | RESEND_API_KEY、MAIL_FROM | 同时配置 Resend 密钥和通过验证的发信地址。上线前向自己的测试邮箱验证绑定、修改与重置。验证码十分钟有效。未绑定邮箱的账号不能通过邮箱找回。 |
-| TURNSTILE_SITE_KEY、TURNSTILE_SECRET | 在 Cloudflare Turnstile 注册实际域名并同时填写两个值。只配置一个会导致注册失败。 |
+| TURNSTILE_SITE_KEY、TURNSTILE_SECRET | 在 Cloudflare Turnstile 注册实际域名并同时填写两个值。只配置一个会阻止服务启动。 |
 | UPLOAD_HISTORY_LIMIT | 每个账号或访客保留的上传批次上限，正整数。留空不限。达到上限会拒绝后续确认上传，导出并删除旧批次后可继续。无自动清理。 |
 
 邮件服务与人机验证启用后涉及第三方数据处理。请按实际运营主体补充隐私联系方式、保留期、备份位置及申诉方式。站内注销只清除活动库中的对应数据。异地备份也应配置到期清理。账号设备、成绩和令牌请勿写入访问日志。第三方 OAuth 授权需在提供方单独撤销。

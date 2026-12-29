@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { sample } from "../server/demo.ts";
+import { sample } from "./fixture.ts";
 import { recap } from "../shared/recap.ts";
 import { scoreKey } from "../shared/model.ts";
 test("复盘区分本人勾选、提高未达标、达标与成绩缺失", () => {

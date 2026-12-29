@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { axisEvidence, tendency, type AxisData } from "../shared/planner.ts";
-import { sample } from "../server/demo.ts";
+import { sample } from "./fixture.ts";
 import { scoreKey } from "../shared/model.ts";
 import { workspace } from "../shared/workspace.ts";
 test("偏科分析只选相应轴，同段中位数按最近差值排序", () => {

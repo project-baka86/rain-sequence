@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { sample } from "../server/demo.ts";
+import { sample } from "./fixture.ts";
 import { bottlenecks, closeCalls } from "../shared/bottlenecks.ts";
 import type { Score } from "../shared/model.ts";
 const score = { ...sample().scores[0], achievement: 99.94, playCount: 7 };

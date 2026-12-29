@@ -1,3 +1,4 @@
+import { useProfile } from "./use-profile.mjs";
 import { chromium } from "playwright-core";
 import assert from "node:assert/strict";
 const browser = await chromium.launch({
@@ -10,6 +11,7 @@ try {
     hasTouch: true,
     serviceWorkers: "block",
   });
+  await useProfile(p);
   const root = process.env.APP || "http://localhost:3158";
   p.setDefaultTimeout(25000);
   p.on("pageerror", (e) => {

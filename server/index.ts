@@ -2,21 +2,33 @@ import pkg from "../package.json" with { type: "json" };
 import { batch } from "../shared/uploads.ts";
 import { registerAccounts } from "./accounts.ts";
 import { registerOAuth } from "./oauth.ts";
-import { mkdirSync } from "node:fs";
+import { scheduleBackups } from "./snapshots.ts";
+import { config, prepareData } from "./runtime.ts";
+import { readFileSync } from "node:fs";
 import { randomBytes } from "node:crypto";
 import { setGlobalProxyFromEnv } from "node:http";
 import express from "express";
 import helmet from "helmet";
 import { rateLimit } from "express-rate-limit";
 import { InputError, songs, newVersion } from "./charts.ts";
-import { sample } from "./demo.ts";
 import { openArchive } from "./archive.ts";
 import { parseImport } from "./import.ts";
 import { queryLx, queryDf, submit, exportRows } from "./services.ts";
 import type { Request, Response, NextFunction } from "express";
-const production = process.argv.includes("--production");
-const dataDir = process.env.MAI_DATA_DIR || "data";
-mkdirSync(dataDir, { recursive: true, mode: 0o700 });
+const production =
+  process.argv.includes("--production") ||
+  process.env.NODE_ENV === "production";
+if (production) {
+  process.env.NODE_ENV = "production";
+  process.umask(0o077);
+  const html = readFileSync("dist/index.html", "utf8");
+  if (
+    !html.includes('name="application-version" content="' + pkg.version + '"')
+  )
+    throw Error("Missing or stale web build. Run npm run build.");
+}
+const { port, dataDir, historyLimit } = config(process.env);
+prepareData(dataDir);
 const store = openArchive(dataDir + "/profiles.sqlite");
 if (process.env.HTTPS_PROXY || process.env.https_proxy) setGlobalProxyFromEnv();
 const app = express();
@@ -82,6 +94,7 @@ function checkSource(s: string) {
   return s;
 }
 app.get("/healthz", (_req, res) => {
+  res.set("Cache-Control", "no-store");
   store.check();
   accounts.check();
   res.set("Cache-Control", "no-store").json({ ok: true, version: pkg.version });
@@ -95,7 +108,6 @@ app.get("/api/config", (_req, res) =>
 app.get("/api/songs", (_req, res) =>
   res.set("Cache-Control", "public, max-age=3600").json(songs),
 );
-app.get("/api/demo", (_req, res) => res.json(sample()));
 app.post(
   "/api/query",
   limit,
@@ -131,7 +143,7 @@ app.post(
     if (preview.adx && source !== "adx")
       throw new InputError("检测到 AstroDX cache，请将目标切换到 AstroDX。");
     if (req.query.confirm !== "1") return res.json(preview);
-    const max = Number(process.env.UPLOAD_HISTORY_LIMIT);
+    const max = historyLimit;
     if (max > 0 && Number(store.usage(owner(req, res)).batches) >= max)
       throw new InputError("上传历史已满，请先导出并删除旧批次。", 409);
     if (source === "df" || source === "lxns") {
@@ -244,29 +256,62 @@ app.delete("/api/archive/:source", (req, res) => {
   store.remove(owner(req, res), source);
   res.json({ ok: true });
 });
+if (production)
+  app.use(
+    express.static("dist", {
+      setHeaders(res, file) {
+        if (file.endsWith("index.html") || file.endsWith("sw.js"))
+          res.setHeader("Cache-Control", "no-cache, must-revalidate");
+      },
+    }),
+  );
 app.use("/api", (_req, _res, next) =>
   next(new InputError("未知的接口。", 404)),
 );
 app.use(
   (
-    err: Error & { status?: number },
-    _req: Request,
+    err: Error & { status?: number; errcode?: number },
+    req: Request,
     res: Response,
-    _next: NextFunction,
+    next: NextFunction,
   ) => {
+    if (res.headersSent) return next(err);
     if (err instanceof InputError)
       return res.status(err.status).json({ error: err.message });
     if (err.status === 413)
-      return res.status(413).json({ error: "文件超过 8 MB。" });
+      return res.status(413).json({
+        error: req.path.startsWith("/api/import/")
+          ? "文件超过 8 MB。"
+          : "请求内容过大。",
+      });
+    if (err.status === 415)
+      return res.status(415).json({ error: "不支持此请求编码。" });
     if (err.status === 400)
       return res.status(400).json({ error: "请求格式错误。" });
     app.locals.recordFailure(err.name);
-    console.warn("Request failed:", err.name);
-    res.status(500).json({ error: "服务暂时不可用，请稍后重试。" });
+    const requestId = randomBytes(8).toString("hex");
+    const code = (err.errcode ?? 0) & 255;
+    const status =
+      req.path === "/healthz" || [5, 6, 8, 10, 13, 14].includes(code)
+        ? 503
+        : 500;
+    console.error(
+      JSON.stringify({
+        requestId,
+        status,
+        method: req.method,
+        route: req.route?.path,
+        sqlite: code || undefined,
+      }),
+    );
+    res.set("X-Request-Id", requestId).set("Cache-Control", "no-store");
+    if (status === 503) res.set("Retry-After", "10");
+    res
+      .status(status)
+      .json({ error: "服务暂时不可用，请稍后重试。", requestId });
   },
 );
-if (production) app.use(express.static("dist"));
-else {
+if (!production) {
   const { createServer } = await import("vite");
   const vite = await createServer({
     server: {
@@ -279,5 +324,23 @@ else {
   });
   app.use(vite.middlewares);
 }
-const port = Number(process.env.PORT || 3000);
-app.listen(port, "0.0.0.0", () => console.log("Quartz on port " + port));
+const server = app.listen(port, "0.0.0.0", () =>
+  console.log("Quartz " + pkg.version + " on port " + port),
+);
+server.requestTimeout = 60000;
+server.headersTimeout = 15000;
+const backups =
+  production && process.env.AUTO_BACKUP === "1"
+    ? scheduleBackups(dataDir, process.env.BACKUP_DIR || "/app/backups")
+    : undefined;
+function shutdown() {
+  clearInterval(backups);
+  server.close(() => {
+    accounts.close();
+    store.close();
+    process.exit(0);
+  });
+  setTimeout(() => process.exit(1), 60000).unref();
+}
+process.once("SIGTERM", shutdown);
+process.once("SIGINT", shutdown);

@@ -1,3 +1,4 @@
+import { useProfile } from "./use-profile.mjs";
 import { chromium } from "playwright-core";
 import assert from "node:assert/strict";
 const browser = await chromium.launch({
@@ -11,9 +12,7 @@ try {
   });
   p.setDefaultTimeout(12000);
   await p.route("https://**/*", (r) => r.abort());
-  await p.route("**/api/demo", async (r) => {
-    const response = await r.fetch(),
-      data = await response.json();
+  await useProfile(p, "local", (data) => {
     const song = data.scores.find((s) => s.id === 1516);
     data.scores = [
       song,
@@ -21,7 +20,6 @@ try {
     ]
       .slice(0, 130)
       .map((s, i) => ({ ...s, isNew: i >= 110, playCount: 130 - i }));
-    await r.fulfill({ response, json: data });
   });
   await p.goto(
     (process.env.APP || "http://localhost:3169") + "/#lab?show=pc50",

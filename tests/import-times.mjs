@@ -12,7 +12,7 @@ try {
   p.setDefaultTimeout(10000);
   await p.route("https://**/*", (r) => r.abort());
   await p.goto((process.env.APP || "http://localhost:3000") + "/#scores");
-  await p.locator(".scoreRow").first().waitFor();
+  await p.locator(".archiveStart, .scoreRow").first().waitFor();
   const click = (name) => p.getByRole("button", { name, exact: true }).click();
   await click("上传成绩");
   await click("本地档案");
@@ -86,7 +86,7 @@ try {
   assert(await p.locator("dialog").evaluate(el => el.scrollWidth <= el.clientWidth));
   await click("重选");
   await click("AstroDX");
-  await input.setInputFiles("public/adx-example.json");
+  await input.setInputFiles("tests/fixtures/adx-example.json");
   await info.waitFor();
   assert.match(await info.innerText(), /无时间 2 张/);
   assert(!/上传 1 张/.test(await info.innerText()));

@@ -1,3 +1,4 @@
+import { useProfile } from "./use-profile.mjs";
 import { chromium } from "playwright-core";
 import assert from "node:assert/strict";
 const browser = await chromium.launch({
@@ -9,6 +10,7 @@ try {
     viewport: { width: 390, height: 900 },
     serviceWorkers: "block",
   });
+  await useProfile(p, "adx");
   p.setDefaultTimeout(16000);
   p.on("pageerror", (e) => {
     console.error(e);
@@ -56,7 +58,7 @@ try {
   await p.locator(".servers .trigger").click();
   await p
     .locator(".servers .options button")
-    .filter({ hasText: "示例数据" })
+    .filter({ hasText: "AstroDX" })
     .click();
   await p.waitForFunction(
     () => document.querySelectorAll(".coachSong").length === 6,

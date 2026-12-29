@@ -1,3 +1,4 @@
+import { useProfile } from "./use-profile.mjs";
 import { chromium } from "playwright-core";
 import assert from "node:assert/strict";
 const browser = await chromium.launch({
@@ -10,6 +11,7 @@ try {
     timezoneId: "Asia/Shanghai",
     serviceWorkers: "block",
   });
+  await useProfile(p);
   p.setDefaultTimeout(10000);
   await p.route("https://**/*", (r) => r.abort());
   await p.clock.install({ time: new Date("2026-04-15T23:40:00+08:00") });

@@ -15,8 +15,12 @@ import { request, showcase } from "./ui";
 import "./auth.css";
 type Session = { name: string | null };
 function restart() {
-  localStorage.removeItem("archive");
-  localStorage.setItem("mai-account-change", String(Date.now()));
+  try {
+    localStorage.removeItem("archive");
+    localStorage.setItem("mai-account-change", String(Date.now()));
+  } catch {
+    /* Reload even if storage is unavailable. */
+  }
   location.replace(
     location.pathname + location.search + "#settings?show=account",
   );

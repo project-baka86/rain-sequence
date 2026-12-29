@@ -8,7 +8,7 @@ export type ArchiveSource = "adx" | "local";
 export function openArchive(path: string) {
   const db = new DatabaseSync(path);
   db.exec(
-    "PRAGMA journal_mode=WAL;CREATE TABLE IF NOT EXISTS archives(owner TEXT,source TEXT,profile TEXT NOT NULL, PRIMARY KEY(owner,source))",
+    "PRAGMA busy_timeout=5000; PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL;CREATE TABLE IF NOT EXISTS archives(owner TEXT,source TEXT,profile TEXT NOT NULL, PRIMARY KEY(owner,source))",
   );
   db.exec(
     "CREATE TABLE IF NOT EXISTS uploads(id INTEGER PRIMARY KEY AUTOINCREMENT,owner TEXT NOT NULL,source TEXT NOT NULL,at TEXT NOT NULL,count INTEGER,added INTEGER,improved INTEGER,items TEXT NOT NULL); CREATE INDEX IF NOT EXISTS by_owner ON uploads(owner,id)",
@@ -178,7 +178,7 @@ export function openArchive(path: string) {
         db.prepare("DELETE FROM archives WHERE owner=?").run(owner);
         db.prepare("DELETE FROM uploads WHERE owner=?").run(owner);
       }),
-    check: () => db.prepare("SELECT 1 FROM sqlite_schema LIMIT 1").get(),
+    check: () => db.prepare("SELECT 1 FROM archives LIMIT 1").get(),
     close: () => db.close(),
   };
 }

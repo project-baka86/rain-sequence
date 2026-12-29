@@ -1,4 +1,4 @@
-import { validCatalog, validDemo } from "../shared/catalogCheck.ts";
+import { validCatalog } from "../shared/catalogCheck.ts";
 import { artworkPath } from "../shared/artCache.ts";
 import { readdirSync, writeFileSync, readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
@@ -20,21 +20,14 @@ const urls = [
     .filter((s) => /\.(js|css)$|latin-wght|^UI_.*\.webp$/.test(s))
     .map((s) => "/assets/" + s),
   ...(preview
-    ? [
-        "/api/config.json",
-        "/api/demo.json",
-        "/api/songs.json",
-        "/example.json",
-        "/adx-example.json",
-      ]
-    : ["/api/demo", "/api/config", "/api/songs"]),
+    ? ["/api/config.json", "/api/songs.json"]
+    : ["/api/config", "/api/songs"]),
 ];
 const hash = createHash("sha256");
 for (const uri of urls)
   if (!uri.startsWith("/api/") || preview)
     hash.update(readFileSync(dir + (uri === "/" ? "/index.html" : uri)));
 const body =
-  `const validDemo=${validDemo};\n` +
   `const validCatalog=${validCatalog};\n` +
   `const artworkPath=${artworkPath};\n` +
   readFileSync("scripts/worker.js", "utf8");

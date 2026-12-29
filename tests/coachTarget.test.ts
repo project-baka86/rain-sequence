@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { songs } from "../server/charts.ts";
-import { sample } from "../server/demo.ts";
+import { sample } from "./fixture.ts";
 import { targetPlan } from "../shared/coachTarget.ts";
 import { simulate, type Plan } from "../shared/planner.ts";
 import { rating } from "../shared/model.ts";

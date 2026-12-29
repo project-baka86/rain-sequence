@@ -4,7 +4,7 @@ import { once } from "node:events";
 import express, { type ErrorRequestHandler } from "express";
 import { registerAccounts } from "../server/accounts.ts";
 import { openArchive } from "../server/archive.ts";
-import { sample } from "../server/demo.ts";
+import { sample } from "./fixture.ts";
 import { scoreKey } from "../shared/model.ts";
 
 test("个人空间独立授权与撤销，好友动态自愿分享，挑战清单随关系解除清除", async (t) => {

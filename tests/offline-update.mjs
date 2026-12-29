@@ -2,11 +2,10 @@ import { createServer } from "node:http";
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
-import { sample } from "../server/demo.ts";
 
 // Serve the built worker with a different cache name for each simulated release.
 const worker = readFileSync("dist/sw.js", "utf8");
-const demo = sample();
+
 const songs = [
   {
     id: 1,
@@ -22,9 +21,11 @@ const server = createServer((req, res) => {
     res.setHeader("Content-Type", "text/javascript");
     res.end(worker.replace(/maipulse-[a-f0-9]{16}/, "maipulse-" + release));
   } else if (req.url === "/api/songs") {
-    res.end(JSON.stringify(release === "badSongs" ? [] : songs));
-  } else if (req.url === "/api/demo") {
-    res.end(JSON.stringify(release === "badDemo" ? { source: "local" } : demo));
+    res.end(
+      JSON.stringify(
+        release === "badSongs" ? [] : release === "badShape" ? [{}] : songs,
+      ),
+    );
   } else {
     res.setHeader("Content-Type", "text/html");
     res.end("<p>Offline shell</p>");
@@ -43,7 +44,7 @@ try {
     await navigator.serviceWorker.ready;
   });
   await page.waitForFunction(() => !!navigator.serviceWorker.controller);
-  for (release of ["badSongs", "badDemo"]) {
+  for (release of ["badSongs", "badShape"]) {
     const state = await page.evaluate(async () => {
       const registration = await navigator.serviceWorker.ready;
       return new Promise((resolve, reject) => {
@@ -69,9 +70,9 @@ try {
     ]);
     assert.equal(
       await page.evaluate(
-        async () => (await (await fetch("/api/demo")).json()).source,
+        async () => (await (await fetch("/api/songs")).json())[0].title,
       ),
-      "demo",
+      "Chart",
     );
   }
   await page.context().setOffline(true);
@@ -79,12 +80,12 @@ try {
   assert.equal(await page.locator("p").innerText(), "Offline shell");
   assert.equal(
     await page.evaluate(
-      async () => (await (await fetch("/api/demo")).json()).source,
+      async () => (await (await fetch("/api/songs")).json())[0].title,
     ),
-    "demo",
+    "Chart",
   );
   console.log(
-    "Rejected broken catalog and demo updates, retained offline shell and public demo",
+    "Rejected broken catalog updates, retained offline shell and catalog",
   );
 } finally {
   await browser.close();

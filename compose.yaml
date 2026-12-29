@@ -5,6 +5,7 @@ services:
     image: ${MAI_IMAGE:-rain-sequence-app:latest}
     restart: unless-stopped
     init: true
+    stop_grace_period: 70s
     read_only: true
     tmpfs:
       - /tmp
@@ -14,6 +15,10 @@ services:
       - ${DATA_VOLUME:-records}:/app/data
       - backups:/app/backups
     environment:
+      AUTO_BACKUP: ${AUTO_BACKUP:-1}
+      BACKUP_DIR: /app/backups
+      MAI_DATA_DIR: /app/data
+      NODE_ENV: production
       ADMIN_ACCOUNT_ID: ${ADMIN_ACCOUNT_ID:-}
       RESEND_API_KEY: ${RESEND_API_KEY:-}
       MAIL_FROM: ${MAIL_FROM:-}

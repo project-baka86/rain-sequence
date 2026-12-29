@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { fitRows, strength, suggestions } from "../shared/insights.ts";
 import { openArchive } from "../server/archive.ts";
-import { sample } from "../server/demo.ts";
+import { sample } from "./fixture.ts";
 import { songs } from "../server/charts.ts";
 import { rating, scoreKey } from "../shared/model.ts";
 test("含金量按谱面类型查拟合值并跳过缺失数据", () => {

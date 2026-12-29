@@ -14,16 +14,13 @@ try {
   assert(
     !requests.some((path) => /^\/api\/(demo|songs|aliases|config)$/.test(path)),
   );
-  await auth.route(
-    /\/api\/demo(?:\.json)?$/,
-    (r) => r.fulfill({ json: { source: "demo", scores: [] } }),
-    { times: 1 },
-  );
   await auth.locator(".authReturn").click();
-  await auth
-    .getByRole("button", { name: "重新加载", exact: true })
-    .click({ timeout: 10000 });
-  await auth.locator(".idPlate").waitFor();
+  await auth.locator(".archiveStart").waitFor();
+  assert(!requests.some((path) => path.includes("/api/demo")));
+  assert.doesNotMatch(
+    await auth.locator("body").innerText(),
+    /示例数据|Mizuki/,
+  );
   await auth.locator("body").press("Control+k");
   await auth.getByRole("combobox", { name: "快速搜索" }).waitFor();
   await auth.keyboard.press("Escape");
@@ -38,10 +35,7 @@ try {
     await p.goto((process.env.APP || "http://localhost:3000") + "/#" + route, {
       waitUntil: "domcontentloaded",
     });
-    await p
-      .locator(route === "overview" ? ".idPlate" : ".scoreRow")
-      .first()
-      .waitFor();
+    await p.locator(".archiveStart").first().waitFor();
     const ready = await p.evaluate(() => performance.now());
     await p.waitForTimeout(750);
     const metrics = await p.evaluate(() => {

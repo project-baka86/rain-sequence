@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { goalStatus, tint } from "../shared/goal.ts";
-import { sample } from "../server/demo.ts";
+import { sample } from "./fixture.ts";
 test("染色表与牌子目标按同谱连击及同步独立判定", () => {
   const s = {
     ...sample().scores[0],
