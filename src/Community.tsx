@@ -3,6 +3,7 @@ import { request, showcase } from "./ui";
 import { difficulties } from "../shared/model";
 import "./plus.css";
 type Me = {
+  needsPassword: boolean;
   activity: boolean;
   space: { scores: number; expires: number } | null;
   id: string;
@@ -58,7 +59,7 @@ export function Captcha() {
       .then((s) => {
         if (!live || !node.current) return;
         if (s.closed) set("当前暂停注册");
-        else if (s.captcha) {
+        if (s.captcha) {
           const load = () => {
             const api = (
               window as Window & {
@@ -104,8 +105,7 @@ export function Recovery() {
     try {
       await request("security/" + (reset ? "reset" : "recover"), {
         email,
-        code,
-        next,
+        ...(reset ? { code, next } : {}),
       });
       set(
         reset
@@ -342,7 +342,14 @@ export function Community() {
             <section>
               <p>账号 ID（用于配置管理员）</p>
               <code>{u.id}</code>
-              {pass}
+              {u.needsPassword ? (
+                <p>
+                  请在 GitHub 登录后 10
+                  分钟内设置密码，再绑定邮箱或管理敏感操作。超时请重新登录。
+                </p>
+              ) : (
+                pass
+              )}
               <input
                 placeholder="新密码，至少 10 位"
                 type="password"
@@ -351,7 +358,9 @@ export function Community() {
                 onChange={(e) => change(e.target.value)}
               />
               <button onClick={() => send("password", { password, next })}>
-                修改密码并退出所有设备
+                {u.needsPassword
+                  ? "设置密码并重新登录"
+                  : "修改密码并退出所有设备"}
               </button>
               {u.mail ? (
                 <>

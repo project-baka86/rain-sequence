@@ -42,7 +42,7 @@ const groups = [
     "账号与数据",
     "切换档案、授权、导入与备份",
     UsersRound,
-    "登录 注册 用户名 密码 落雪 水鱼 OAuth AstroDX 本地 导出 成绩 删除 上传",
+    "登录 注册 用户名 邮箱 GitHub 密码 落雪 水鱼 OAuth AstroDX 本地 导出 成绩 删除 上传",
   ],
   [
     "appearance",
@@ -205,7 +205,9 @@ function CacheInfo() {
           <p>
             授权、查询和上传会访问所选查分服务。曲绘与谱面由落雪、RainCore
             等提供。启用人机验证或邮件功能时会使用 Cloudflare Turnstile 或
-            Resend。统计参考 CRITLOG，评级素材来自 maimai
+            Resend。使用 GitHub 登录时，站点保存 GitHub 数字 ID
+            和生成的用户名，授权令牌仅用于本次身份查询。统计参考
+            CRITLOG，评级素材来自 maimai
             插件资源。音乐、图像与商标权利归原权利人。
           </p>
         </details>

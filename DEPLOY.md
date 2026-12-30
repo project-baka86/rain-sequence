@@ -35,7 +35,7 @@ curl -fsS -H 'Cache-Control: no-cache' https://mai.yourdomain.com/ | grep applic
 
 从 2.0.0-preview.29 起，健康检查返回的 version 是运行中服务的包版本。将其与首页 application-version 和目标提交的 package.json 对照。也可以在「偏好设置 → 缓存与应用」点击「核对服务器版本」。版本号相同不能证明提交 SHA 相同。旧服务只返回 ok 时，仍须检查首页及部署日志。
 
-本次发布预期返回 `{"ok":true,"version":"2.0.0"}`。用浏览器检查 /#register、/#login、/#scores、/#best 和 /#settings。先用测试账号把 tests/fixtures/example.json 上传到本地档案，检查上传记录、导出以及重新登录。邮箱验证与密码重置需单独配置，正式开放注册前建议在入口加注册频率和请求体限制，监控磁盘容量。
+本次发布预期返回 `{"ok":true,"version":"2.1.0"}`。用浏览器检查 /#register、/#login、/#scores、/#best 和 /#settings。先用测试账号把 tests/fixtures/example.json 上传到本地档案，检查上传记录、导出以及重新登录。邮箱验证与密码重置需单独配置，正式开放注册前建议在入口加注册频率和请求体限制，监控磁盘容量。
 
 落雪、水鱼需分别登记回调 https://你的域名/api/oauth/lxns/callback 与 https://你的域名/api/oauth/df/callback，再配置客户端 ID 和密钥，详见 DEVELOPER.md 第 9 节。重启会清除内存中的第三方连接。
 
@@ -78,6 +78,7 @@ DATA_VOLUME=restored docker compose run --rm --no-deps app node server/backup.mj
 | 参数 | 用途 |
 | --- | --- |
 | ADMIN_ACCOUNT_ID | 先注册自己的账号，在「设置 → 账号与数据 → 账号安全」复制内部 ID。只授予该 ID 管理权。重新登录后进入管理后台，可搜索、封禁、暂停注册、发布公告和查看运行信息。管理员注销前先移交权限。 |
+| GITHUB_CLIENT_ID、GITHUB_CLIENT_SECRET | 在 GitHub OAuth App 中获取，两项一起填写。留空隐藏 GitHub 登录。 |
 | RESEND_API_KEY、MAIL_FROM | 同时配置 Resend 密钥和通过验证的发信地址。上线前向自己的测试邮箱验证绑定、修改与重置。验证码十分钟有效。未绑定邮箱的账号不能通过邮箱找回。 |
 | TURNSTILE_SITE_KEY、TURNSTILE_SECRET | 在 Cloudflare Turnstile 注册实际域名并同时填写两个值。只配置一个会阻止服务启动。 |
 | UPLOAD_HISTORY_LIMIT | 每个账号或访客保留的上传批次上限，正整数。留空不限。达到上限会拒绝后续确认上传，导出并删除旧批次后可继续。无自动清理。 |
@@ -109,3 +110,19 @@ sh scripts/release.sh rollback
 ```
 
 第二条仅在需要回滚时运行。脚本依赖 flock，首次安装请先按第 1 节完成 Caddy 部署。升级时先备份，把旧镜像标记为 previous，再等待健康检查。启动失败时尝试启动旧镜像。回滚只切换镜像，涉及不兼容的数据库迁移时还需恢复对应备份。源码构建与镜像更新选择一种，避免定时任务互相覆盖。
+
+## 站内登录与验证邮件（2.1.0）
+
+在 [GitHub OAuth Apps](https://github.com/settings/developers) 新建 OAuth App。生产站点登记以下内容。
+
+| 字段 | 值 |
+| --- | --- |
+| Application name | Quartz |
+| Homepage URL | `https://rs.baka86.love` |
+| Authorization callback URL | `https://rs.baka86.love/api/account/github/callback` |
+
+将 Client ID 和新生成的 Client secret 分别写入服务器 .env 的 GITHUB_CLIENT_ID 与 GITHUB_CLIENT_SECRET。无需仓库权限。Compose 依照 DOMAIN=rs.baka86.love 设置 OAUTH_ORIGIN。直接启动 Node 时显式配置 OAUTH_ORIGIN=https://rs.baka86.love。本地开发请另建应用，使用 http://localhost:3000 和对应回调路径。禁止记录回调查询参数或把密钥打进前端。
+
+在 Resend 验证发件域名，配置 RESEND_API_KEY 与 MAIL_FROM（该域名下的发信地址）。重建容器后检查 /api/site 的 github 和 mail 均为 true。在无痕窗口检查游客查分、邮箱注册、退出、邮箱登录、忘记密码和 GitHub 授权。未配置邮件时保留用户名注册，旧账号仍能用用户名登录。已验证邮箱可直接登录。
+
+GitHub 首次登录创建独立账号，改名不影响档案。登录后十分钟内可在账号安全设置密码，重新登录后再绑定邮箱。GitHub 登录不会按同名或邮箱合并站内账号。账号与身份映射持久化在 accounts.sqlite。正在进行的注册验证码和 GitHub 授权状态仅限当前进程，服务重启后需重新发起。部署使用单实例。

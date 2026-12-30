@@ -1,4 +1,5 @@
-import { community } from "./community.ts";
+import { githubLogin } from "./github.ts";
+import { community, sessionLifetime as lifetime } from "./community.ts";
 import type { openArchive } from "./archive.ts";
 import { randomBytes, createHash, timingSafeEqual, scrypt } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
@@ -7,7 +8,6 @@ import type { Express, Request, Response } from "express";
 import { rateLimit } from "express-rate-limit";
 import { InputError } from "./charts.ts";
 
-const lifetime = 14 * 86400000;
 const token = () => randomBytes(32).toString("hex");
 const digest = (s: string) => createHash("sha256").update(s).digest("hex");
 const derive = (password: string, salt: string) =>
@@ -42,6 +42,7 @@ export function registerAccounts(
   const db = new DatabaseSync(path);
   db.exec(`PRAGMA busy_timeout=5000; PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL;
  CREATE TABLE IF NOT EXISTS accounts(id TEXT PRIMARY KEY,name TEXT NOT NULL COLLATE NOCASE UNIQUE,salt TEXT NOT NULL,hash BLOB NOT NULL);
+ CREATE TABLE IF NOT EXISTS github_identity(account TEXT PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,github INTEGER UNIQUE NOT NULL);
  CREATE TABLE IF NOT EXISTS sessions(key TEXT PRIMARY KEY,account TEXT NOT NULL REFERENCES accounts(id),expires INTEGER NOT NULL);
  CREATE INDEX IF NOT EXISTS expires_at ON sessions(expires);
  CREATE INDEX IF NOT EXISTS sessions_by_account ON sessions(account);`);
@@ -57,6 +58,7 @@ export function registerAccounts(
     id: string,
     name: string,
     create?: () => void,
+    redirect = false,
   ) {
     const secret = token();
     db.exec("BEGIN IMMEDIATE");
@@ -86,6 +88,7 @@ export function registerAccounts(
       ...cookieSettings(req),
       maxAge: lifetime,
     });
+    if (redirect) return res.redirect("/#login?github=success");
     res.json({ name });
   }
   // Each call allocates a separate IP counter. Normal usage must not consume login attempts.
@@ -98,6 +101,7 @@ export function registerAccounts(
       message: { error: "尝试次数过多，请稍后再试。" },
     });
   const hub = community(app, db, sessionKey, throttle, derive, store);
+  githubLogin(app, db, throttle(), hub.captcha, hub.closed, login);
   const active = db.prepare(
     "SELECT a.id,a.name FROM accounts a JOIN sessions s ON a.id=s.account JOIN member m ON m.id=a.id WHERE s.key=? AND s.expires>? AND m.blocked=0",
   );
@@ -121,7 +125,10 @@ export function registerAccounts(
         const name =
           typeof req.body?.name === "string" ? req.body.name.trim() : "";
         const password = req.body?.password;
-        if (!/^[\p{L}\p{N}_-]{3,24}$/u.test(name))
+        if (
+          !(action === "login" && name.includes("@") && name.length <= 254) &&
+          !/^[\p{L}\p{N}_-]{3,24}$/u.test(name)
+        )
           throw new InputError(
             "用户名需为 3–24 个字母、汉字、数字、下划线或短横线。",
           );
@@ -133,7 +140,10 @@ export function registerAccounts(
         )
           throw new InputError("密码需为 10–128 个字符。");
         if (action === "register") {
-          await hub.gate(req.body.captcha);
+          const email =
+            req.body.email === undefined ? null : hub.normalize(req.body.email);
+          if (email === null) await hub.captcha(req.body.captcha);
+          if (hub.closed()) throw new InputError("暂时关闭注册", 403);
           const id = token(),
             salt = token(),
             hash = await derive(password, salt);
@@ -144,19 +154,38 @@ export function registerAccounts(
               )
               .run(id, name, salt, hash);
             if (!added.changes) throw new InputError("该用户名已被使用。", 409);
-            db.prepare("INSERT INTO member(id) VALUES(?)").run(id);
+            if (email) hub.consume(email, req.body.code);
+            db.prepare("INSERT INTO member(id,email) VALUES(?,?)").run(
+              id,
+              email,
+            );
           });
         } else {
           const row = db
-            .prepare("SELECT * FROM accounts WHERE name=?")
-            .get(name);
+            .prepare(
+              name.includes("@")
+                ? "SELECT a.* FROM accounts a JOIN member m ON m.id=a.id WHERE m.email=?"
+                : "SELECT * FROM accounts WHERE name=?",
+            )
+            .get(name.includes("@") ? name.toLowerCase() : name);
           const hash = await derive(password, row ? String(row.salt) : token());
-          if (!row || !timingSafeEqual(hash, row.hash as Uint8Array))
-            throw new InputError("用户名或密码错误。", 401);
+          if (
+            !row ||
+            (row.hash as Uint8Array).length !== hash.length ||
+            !timingSafeEqual(hash, row.hash as Uint8Array)
+          )
+            throw new InputError("邮箱、用户名或密码错误。", 401);
           if (
             !db
-              .prepare("SELECT 1 FROM accounts WHERE id=? AND salt=?")
-              .get(row.id, row.salt)
+              .prepare(
+                "SELECT 1 FROM accounts a JOIN member m ON a.id=m.id WHERE a.id=? AND a.salt=? AND (? IS NULL OR m.email=?)",
+              )
+              .get(
+                row.id,
+                row.salt,
+                name.includes("@") ? name : null,
+                name.toLowerCase(),
+              )
           )
             throw new InputError("请重新登录", 401);
           login(req, res, String(row.id), String(row.name));

@@ -12,6 +12,7 @@ const hash = (s: string) => createHash("sha256").update(s).digest("hex");
 const rand = () => randomBytes(24).toString("hex");
 const env = process.env;
 const admin = (id: string) => !!id && id === env.ADMIN_ACCOUNT_ID;
+export const sessionLifetime = 14 * 86400000;
 export function community(
   app: Express,
   db: DatabaseSync,
@@ -72,6 +73,11 @@ DELETE FROM sessions WHERE account IN (SELECT id FROM member WHERE blocked=1);`)
     notice: setting("notice"),
     closed: setting("closed") === "1",
     mail,
+    github: !!(
+      env.GITHUB_CLIENT_ID &&
+      env.GITHUB_CLIENT_SECRET &&
+      env.OAUTH_ORIGIN
+    ),
     captcha: env.TURNSTILE_SITE_KEY || "",
   });
   const json = express.json({ limit: "5kb" });
@@ -202,6 +208,9 @@ DELETE FROM sessions WHERE account IN (SELECT id FROM member WHERE blocked=1);`)
       .all(user.id, user.id, user.id, user.id);
     res.json({
       ...user,
+      needsPassword: !!db
+        .prepare("SELECT 1 FROM accounts WHERE id=? AND length(hash)=0")
+        .get(user.id),
       admin: admin(user.id),
       space:
         db
@@ -226,6 +235,7 @@ DELETE FROM sessions WHERE account IN (SELECT id FROM member WHERE blocked=1);`)
     if (
       !row ||
       !valid(p) ||
+      (row.hash as Uint8Array).length !== 64 ||
       !timingSafeEqual(
         await derive(p, String(row.salt)),
         row.hash as Uint8Array,
@@ -255,6 +265,68 @@ DELETE FROM sessions WHERE account IN (SELECT id FROM member WHERE blocked=1);`)
       );
     });
   }
+  function normalize(value: unknown) {
+    const email = typeof value === "string" ? value.trim().toLowerCase() : "";
+    if (
+      !/^[^\s@<>;,]+@[^\s@<>;,]+\.[^\s@<>;,]+$/.test(email) ||
+      email.length > 254
+    )
+      throw new InputError("邮箱格式错误");
+    return email;
+  }
+  function deliver(email: string, code: string, subject: string) {
+    return fetch("https://api.resend.com/emails", {
+      method: "POST",
+      redirect: "error",
+      headers: {
+        Authorization: "Bearer " + env.RESEND_API_KEY,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        from: env.MAIL_FROM,
+        to: [email],
+        subject: "Quartz " + subject,
+        text: code
+          ? "验证码 " + code + " ，10 分钟内有效。请勿分享。"
+          : "该邮箱已注册 Quartz，请登录或找回密码。如非本人操作，请忽略此邮件。",
+      }),
+      signal: AbortSignal.timeout(10000),
+    })
+      .then((r) => r.ok)
+      .catch(() => false);
+  }
+  db.exec(
+    "CREATE TEMP TABLE signup_codes(email TEXT PRIMARY KEY,code TEXT,expires INTEGER)",
+  );
+  app.post("/api/account/code", throttle(6), json, async (req, res) => {
+    if (!mail) throw new InputError("邮件服务未配置", 503);
+    if (publicInfo().closed) throw new InputError("暂时关闭注册", 403);
+    const email = normalize(req.body?.email);
+    await captcha(req.body?.captcha);
+    const now = Date.now(),
+      code = randomBytes(6).toString("hex");
+    db.prepare("DELETE FROM signup_codes WHERE expires<=?").run(now);
+    if (
+      db
+        .prepare("SELECT 1 FROM signup_codes WHERE email=? AND expires>?")
+        .get(email, now + 540000)
+    )
+      throw new InputError("请在 60 秒后重新发送", 429);
+    db.prepare("INSERT OR REPLACE INTO signup_codes VALUES(?,?,?)").run(
+      email,
+      hash(code),
+      now + 600000,
+    );
+    const taken = !!db.prepare("SELECT 1 FROM member WHERE email=?").get(email);
+    if (!(await deliver(email, taken ? "" : code, "注册验证"))) {
+      db.prepare("DELETE FROM signup_codes WHERE email=? AND code=?").run(
+        email,
+        hash(code),
+      );
+      throw new InputError("邮件发送失败，请稍后再试", 502);
+    }
+    res.json({ ok: true });
+  });
   const recoveryLimit = throttle(),
     sensitiveLimit = throttle(),
     socialLimit = throttle(60, 60_000);
@@ -282,12 +354,7 @@ DELETE FROM sessions WHERE account IN (SELECT id FROM member WHERE blocked=1);`)
     if (a === "recover" || a === "bind") {
       if (!mail) throw new InputError("邮件服务未配置。", 503);
       if (u) await verify(req, id);
-      const email = String(b.email).trim().toLowerCase();
-      if (
-        !/^[^\s@<>;,]+@[^\s@<>;,]+\.[^\s@<>;,]+$/.test(email) ||
-        email.length > 254
-      )
-        throw new InputError("邮箱格式错误");
+      const email = normalize(b.email);
       if (id) {
         const code = randomBytes(6).toString("hex");
         db.prepare("INSERT OR REPLACE INTO mailcodes VALUES(?,?,?,?,?)").run(
@@ -297,22 +364,7 @@ DELETE FROM sessions WHERE account IN (SELECT id FROM member WHERE blocked=1);`)
           Date.now() + 600000,
           hash(code),
         );
-        const send = fetch("https://api.resend.com/emails", {
-          method: "POST",
-          headers: {
-            Authorization: "Bearer " + env.RESEND_API_KEY,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            from: env.MAIL_FROM,
-            to: [email],
-            subject: "Quartz " + (u ? "邮箱验证" : "找回密码"),
-            text: "验证码 " + code + " ，10 分钟内有效。请勿分享。",
-          }),
-          signal: AbortSignal.timeout(10000),
-        })
-          .then((r) => r.ok)
-          .catch(() => false);
+        const send = deliver(email, code, u ? "邮箱验证" : "找回密码");
         if (u && !(await send))
           throw new InputError("邮件发送失败，请检查服务配置。", 502);
       }
@@ -366,12 +418,29 @@ DELETE FROM sessions WHERE account IN (SELECT id FROM member WHERE blocked=1);`)
     } else if (a === "unkey") {
       db.prepare("DELETE FROM apikeys WHERE account=?").run(id);
     } else if (["delete", "password", "key"].includes(String(a))) {
-      await verify(req, id);
+      const firstPassword = () =>
+        !!db
+          .prepare(
+            "SELECT 1 FROM accounts JOIN sessions ON sessions.account=accounts.id JOIN github_identity g ON g.account=accounts.id WHERE accounts.id=? AND length(hash)=0 AND sessions.key=? AND expires>?",
+          )
+          .get(id, session(req), Date.now() + sessionLifetime - 600000);
+      const setup = a === "password" && firstPassword();
+      if (
+        a === "password" &&
+        !setup &&
+        db
+          .prepare("SELECT 1 FROM accounts WHERE id=? AND length(hash)=0")
+          .get(id)
+      )
+        throw new InputError("设置初始密码前，请通过 GitHub 重新登录。", 403);
+      if (!setup) await verify(req, id);
       if (a === "password") {
         if (!valid(b.next)) throw new InputError("新密码需要 10–128 个字符");
         const salt = rand(),
           key = await derive(b.next, salt);
         actor(req);
+        if (setup && !firstPassword())
+          throw new InputError("请通过 GitHub 重新登录", 403);
         password(id, salt, key);
       } else if (a === "delete") {
         if (!store || b.confirm !== u?.name || admin(id))
@@ -654,26 +723,40 @@ DELETE FROM sessions WHERE account IN (SELECT id FROM member WHERE blocked=1);`)
       count: db.prepare("SELECT COUNT(*) AS n FROM accounts").get()?.n,
     });
   });
+  async function captcha(value: unknown) {
+    if (env.TURNSTILE_SECRET || env.TURNSTILE_SITE_KEY) {
+      if (!env.TURNSTILE_SECRET || !env.TURNSTILE_SITE_KEY)
+        throw new InputError("人机验证配置不完整", 503);
+      const response = await fetch(
+        "https://challenges.cloudflare.com/turnstile/v0/siteverify",
+        {
+          method: "POST",
+          body: new URLSearchParams({
+            secret: env.TURNSTILE_SECRET,
+            response: String(value || ""),
+          }),
+          signal: AbortSignal.timeout(10000),
+        },
+      );
+      if (!(await response.json()).success)
+        throw new InputError("人机验证失败，请重试", 403);
+    }
+  }
   return {
-    async gate(value: unknown) {
-      if (publicInfo().closed) throw new InputError("暂时关闭注册", 403);
-      if (env.TURNSTILE_SECRET || env.TURNSTILE_SITE_KEY) {
-        if (!env.TURNSTILE_SECRET || !env.TURNSTILE_SITE_KEY)
-          throw new InputError("人机验证配置不完整", 503);
-        const response = await fetch(
-          "https://challenges.cloudflare.com/turnstile/v0/siteverify",
-          {
-            method: "POST",
-            body: new URLSearchParams({
-              secret: env.TURNSTILE_SECRET,
-              response: String(value || ""),
-            }),
-            signal: AbortSignal.timeout(10000),
-          },
-        );
-        if (!(await response.json()).success)
-          throw new InputError("人机验证失败，请重试", 403);
-      }
+    captcha,
+    closed: () => publicInfo().closed,
+    normalize,
+    consume(email: string, code: unknown) {
+      if (
+        !mail ||
+        !db
+          .prepare(
+            "DELETE FROM signup_codes WHERE email=? AND code=? AND expires>?",
+          )
+          .run(email, hash(String(code).trim()), Date.now()).changes ||
+        db.prepare("SELECT 1 FROM member WHERE email=?").get(email)
+      )
+        throw new InputError("验证码无效或邮箱已注册，请重新验证或登录。");
     },
   };
 }

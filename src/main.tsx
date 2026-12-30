@@ -6,7 +6,7 @@ const Space = lazy(() => import("./Space").then((m) => ({ default: m.Space })));
 const Coach = lazy(() => import("./Coach"));
 const Lab = lazy(() => import("./Lab").then((m) => ({ default: m.Lab })));
 import { SiteBanner } from "./Community";
-import { AuthPage } from "./Auth";
+import { AuthPage, AccountLink } from "./Auth";
 import {
   Component,
   lazy,
@@ -707,6 +707,7 @@ function App() {
                 })}
               </nav>
               <div className="tools">
+                <AccountLink />
                 <Install compact />
                 <button
                   className="iconBtn"
@@ -733,6 +734,7 @@ function App() {
                 </button>
                 <button
                   className="primary upload"
+                  aria-label="上传成绩"
                   onClick={() => open("upload")}
                 >
                   <CloudUpload size={20} />

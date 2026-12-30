@@ -23,6 +23,7 @@ export function config(env: NodeJS.ProcessEnv) {
   for (const [a, b] of [
     ["TURNSTILE_SITE_KEY", "TURNSTILE_SECRET"],
     ["RESEND_API_KEY", "MAIL_FROM"],
+    ["GITHUB_CLIENT_ID", "GITHUB_CLIENT_SECRET"],
   ]) {
     if (!!env[a]?.trim() !== !!env[b]?.trim())
       throw Error("Configure both " + a + " and " + b);
@@ -41,7 +42,7 @@ export function config(env: NodeJS.ProcessEnv) {
     )
       throw Error("Expected HTTPS OAUTH_ORIGIN or local HTTP");
   }
-  for (const provider of ["LXNS", "DF"]) {
+  for (const provider of ["LXNS", "DF", "GITHUB"]) {
     if (
       (env[provider + "_CLIENT_SECRET"] && !env[provider + "_CLIENT_ID"]) ||
       (env[provider + "_CLIENT_ID"] && !origin)

@@ -226,13 +226,16 @@ src/inline 存放随应用加载的 23 枚评级与达成标记和 73 张示例�
 
 ## 14. 站内账号与会话
 
-完整服务使用 server/accounts.ts。前端路由为 `/#login` 和 `/#register`。请求使用同源 Cookie，写请求必须带 `X-Mai-Client: web`。注册与登录使用 JSON 字段 name 和 password，用户名为 3–24 个汉字、字母、数字、下划线或短横线，密码为 10–128 个字符。登录和注册共用每 IP 每 15 分钟 20 次的限制。代理部署需校验转发来源并配置可信代理，避免共用出口触发限流。
+完整服务使用 server/accounts.ts。前端路由为 `/#login` 和 `/#register`。请求使用同源 Cookie，写请求必须带 `X-Mai-Client: web`。注册与登录使用 JSON 字段 name 和 password，用户名为 3–24 个汉字、字母、数字、下划线或短横线，密码为 10–128 个字符。登录和注册各自使用每 IP 每 15 分钟 20 次的限制。代理部署需校验转发来源并配置可信代理，避免共用出口触发限流。
 
 | 方法与路径 | 行为 |
 |---|---|
 | GET /api/account | 返回 name，未登录时为 null |
-| POST /api/account/register | 注册后直接登录，重名返回 409 |
-| POST /api/account/login | 认证成功后轮换会话，失败返回 401 |
+| POST /api/account/code | 提交 email 和可选 captcha，注册验证码有效 10 分钟，同地址 60 秒后可重发 |
+| POST /api/account/register | 邮箱注册提交 name、password、email、code。兼容用户名注册，后者按配置校验 captcha。重名返回 409 |
+| POST /api/account/github/start | 提交可选 captcha，返回 url，浏览器跳转到 GitHub |
+| GET /api/account/github/callback | 校验一次性 state、浏览器 Cookie 和 PKCE，按 GitHub 数字 ID 登录。访问令牌仅用于读取公开身份 |
+| POST /api/account/login | name 接受用户名或已验证邮箱。认证成功后轮换会话，失败返回 401 |
 | POST /api/account/logout | 注销当前会话并清除 Cookie |
 
 密码用独立随机盐和 Node scrypt 派生。服务只保存会话随机值的 SHA-256 摘要，Cookie 为 HttpOnly、SameSite=Lax，HTTPS 下启用 Secure。会话有效期 14 天。账号档案按内部账号 ID 隔离，OAuth 连接只在对应会话有效。游客档案不会自动归并。生产部署使用 HTTPS，限制数据目录访问权限。请同时保护并备份 accounts.sqlite 与 profiles.sqlite，禁止向静态站点发布数据库、日志和 .env。
